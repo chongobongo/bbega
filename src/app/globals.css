@@ -45,3 +45,19 @@ iframe {
   max-width: 100%;
   height: auto;
 }
+
+/* ---------- alphaTab (TabViewer) playback cursor and highlights ---------- */
+.at-cursor-bar {
+  background: rgb(250 204 21 / 0.25); /* the bar being played */
+}
+.at-selection div {
+  background: rgb(37 99 235 / 0.1); /* selected range */
+}
+.at-cursor-beat {
+  background: rgb(37 99 235 / 0.75); /* the moving line on the current beat */
+  width: 3px;
+}
+.at-highlight * {
+  fill: #2563eb; /* notes being played */
+  stroke: #2563eb;
+}
