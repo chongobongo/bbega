@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Manufacturing_Consent } from "next/font/google";
 import "./globals.css";
@@ -25,13 +25,19 @@ export const metadata: Metadata = {
   description: "Beginner, intermediate and advanced electric guitar lessons.",
 };
 
+// Next.js already sets width=device-width and initial-scale=1.
+// Zooming is left on on purpose: pinch-to-zoom matters for accessibility.
+export const viewport: Viewport = {
+  themeColor: "#ffffff",
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${manufacturingConsent.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

@@ -1,11 +1,24 @@
 @import "tailwindcss";
 
+/*
+  Screen size breakpoints (Tailwind defaults, plus "xs" for larger phones):
+    xs   480px   large phones
+    sm   640px   small tablets / phones in landscape
+    md   768px   tablets
+    lg  1024px   laptops
+    xl  1280px   desktops
+    2xl 1536px   large monitors
+  Styles are mobile-first: unprefixed classes apply to phones, and
+  prefixed classes (md:, lg:) take over from that width and up.
+*/
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f5f4; /* stone-100 */
+  --foreground: #1c1917; /* stone-900 */
 }
 
 @theme inline {
+  --breakpoint-xs: 30rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -13,15 +26,22 @@
   --font-display: var(--font-manufacturing-consent);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  /* Stop phones from enlarging text on their own when rotated to landscape */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Media should never push the page wider than the screen */
+img,
+video,
+iframe {
+  max-width: 100%;
+  height: auto;
 }
