@@ -12,7 +12,7 @@ export default function EventsPage() {
   return (
     <ComingSoon
       title="Events and Industry"
-      description="Get up to date information on events and see what's happening in the local underground of Santa Cruz, California!"
+      description="Get up to date information on events and see what's happening with Bill's friends in the local underground of Santa Cruz, California!"
     />
   )
 }

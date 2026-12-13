@@ -12,7 +12,7 @@ export default function PrivateSessonPage() {
   return (
     <ComingSoon
       title="Private Video Instruction"
-      description="One on one, personalized video instruction sessions in the comfort of your own home."
+      description="One on One! Personalized video instruction with Bill in the comfort of your own home."
     />
   )
 }

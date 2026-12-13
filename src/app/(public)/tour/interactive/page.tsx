@@ -12,7 +12,7 @@ export default function InteractivePage() {
   return (
     <ComingSoon
       title="Interactive Dashboard"
-      description="Interact with your own customizable dashboard. Save your lessons and notes in your very own resposity"
+      description="Interact with your own customizable dashboard. Save your lessons and notes in your very own resposity at Bill's Music Vault!"
     />
   )
 }

@@ -12,7 +12,7 @@ export default function DownloadPage() {
   return (
     <ComingSoon
       title="Downloads"
-      description="Access to original music, performances and other goodies for you to own!"
+      description="Access to Bill's original music, performances and other goodies for you to own!"
     />
   )
 }

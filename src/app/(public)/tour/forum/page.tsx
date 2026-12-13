@@ -12,7 +12,7 @@ export default function ForumPage() {
   return (
     <ComingSoon
       title="Academy Forum"
-      description="Join the forum and have a session with guitar players from all over the world!"
+      description="Join Bill's Forum and have a session with guitar players from all over the world!"
     />
   )
 }
