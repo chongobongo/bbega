@@ -17,13 +17,13 @@ export default function HomePage() {
         <div className="mt-2 flex w-full max-w-xs flex-col gap-3 sm:max-w-md sm:flex-row sm:justify-center">
           <Link
             href="/tour"
-            className="flex h-12 flex-1 items-center justify-center rounded-lg bg-blue-300 px-6 text-xl text-white transition-colors hover:bg-blue-200"
+            className="flex h-12 w-full sm:w-auto sm:flex-1 items-center justify-center rounded-lg bg-blue-300 px-6 text-xl text-white transition-colors hover:bg-blue-200"
           >
             Take a tour
           </Link>
           <Link
             href="/sign-in"
-            className="flex h-12 flex-1 items-center justify-center rounded-lg bg-blue-300 px-6 text-xl text-white transition-colors hover:bg-blue-200"
+            className="flex h-12 w-full sm:w-auto sm:flex-1 items-center justify-center rounded-lg bg-blue-300 px-6 text-xl text-white transition-colors hover:bg-blue-200"
           >
             Sign In
           </Link>

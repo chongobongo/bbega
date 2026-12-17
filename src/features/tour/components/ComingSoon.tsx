@@ -34,13 +34,13 @@ export function ComingSoon({ title, description }: ComingSoonProps) {
         <div className="mt-2 flex w-full max-w-xs flex-col gap-3 sm:max-w-md sm:flex-row sm:justify-center">
           <Link
             href="/tour"
-            className="flex h-12 flex-1 items-center justify-center rounded-lg border border-stone-300 bg-white px-6 text-lg text-stone-800 transition-colors hover:bg-stone-50"
+            className="flex h-12 w-full sm:w-auto sm:flex-1 items-center justify-center rounded-lg border border-stone-300 bg-white px-6 text-lg text-stone-800 transition-colors hover:bg-stone-50"
           >
             Back to the Tour
           </Link>
           <Link
             href="/tour/lesson-example"
-            className="flex h-12 flex-1 items-center justify-center rounded-lg bg-blue-600 px-6 text-lg text-white transition-colors hover:bg-blue-700"
+            className="flex h-12 w-full sm:w-auto sm:flex-1 items-center justify-center rounded-lg bg-blue-600 px-6 text-lg text-white transition-colors hover:bg-blue-700"
           >
             See a Lesson
           </Link>
