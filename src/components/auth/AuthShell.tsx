@@ -3,7 +3,7 @@
 
 import Link from "next/link"
 import type { ReactNode } from "react"
-import { BackButton } from "@/components/ui/BackButton"
+import { BackButton } from "@/components/navigation/BackButton"
 import { secondaryButtonClass } from "./form-styles"
 
 type AuthShellProps = {
@@ -17,7 +17,7 @@ export function AuthShell({ title, intro, children, footer }: AuthShellProps) {
   return (
     <main className="flex flex-1 flex-col">
       <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-6 px-4 py-12 text-center">
-        <h1 className="max-w-4xl font-display text-4xl text-balance sm:text-5xl lg:text-6xl">{title}</h1>
+        <h1 className="max-w-4xl font-secondary-display text-4xl text-balance sm:text-5xl lg:text-6xl">{title}</h1>
         {intro && <p className="max-w-md text-lg text-pretty text-stone-700">{intro}</p>}
 
         <div className="w-full max-w-sm rounded-lg border border-stone-200 bg-white p-6 shadow-sm">

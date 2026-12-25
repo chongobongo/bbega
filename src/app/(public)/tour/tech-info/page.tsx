@@ -62,7 +62,7 @@ function DataTable({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-5">
-      <h2 className="font-display text-3xl text-stone-900 sm:text-4xl">{title}</h2>
+      <h2 className="font-secondary-display text-3xl text-stone-900 sm:text-4xl">{title}</h2>
       {children}
     </section>
   )
@@ -96,7 +96,7 @@ export default function TechInfoPage() {
     // flex-1 makes the page fill the screen height, so the footer always sits at the bottom
     <main className="flex-1 py-10 sm:py-16">
       <Container>
-        <h1 className="font-display text-4xl text-balance sm:text-5xl lg:text-6xl">
+        <h1 className="font-secondary-display text-4xl text-balance sm:text-5xl lg:text-6xl">
           Technical Information
         </h1>
         <p className="mt-3 text-lg text-stone-600">TypeScript and JSX in the BBEGA application</p>

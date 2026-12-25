@@ -45,7 +45,7 @@ function AccessDenied({ reason }: { reason: string }) {
   return (
     <main className="flex flex-1 flex-col">
       <Container className="flex flex-1 flex-col items-center justify-center gap-4 py-16 text-center">
-        <h1 className="font-display text-4xl sm:text-5xl">Not Unlocked Yet</h1>
+        <h1 className="font-secondary-display text-4xl sm:text-5xl">Not Unlocked Yet</h1>
         <p className="max-w-md text-lg text-pretty text-stone-700">{reason}</p>
         <div className="mt-2 flex w-full max-w-xs flex-col gap-3 sm:max-w-md sm:flex-row sm:justify-center">
           <Link

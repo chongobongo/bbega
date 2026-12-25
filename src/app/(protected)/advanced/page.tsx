@@ -1,8 +1,14 @@
-// Advanced Lessons - placeholder until the lesson list is built
+// Advanced Lessons - every published advanced lesson
 // src\app\(protected)\advanced\page.tsx
 
 import type { Metadata } from "next"
+import { Suspense } from "react"
+import { GateLoading } from "@/components/auth/AccessGate"
 import { Container } from "@/components/layout/Container"
+import { StudentLessonList } from "@/components/lessons/StudentLessonList"
+import { withRls } from "@/db"
+import { getAuthState } from "@/lib/auth/dal"
+import { listStudentLessons } from "@/lib/lessons/service"
 
 export const metadata: Metadata = {
   title: "Advanced Lessons | Bill Blair's Electric Guitar Academy",
@@ -12,12 +18,21 @@ export default function AdvancedPage() {
   return (
     <main className="flex-1 py-10 sm:py-16">
       <Container>
-        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl">Advanced Lessons</h1>
-        <p className="mt-4 max-w-2xl text-lg text-stone-700">
-          The advanced lesson list will appear here: 20&ndash;30 video lessons, each followed by a quiz, and the level
-          exam at the end.
-        </p>
+        <h1 className="font-secondary-display text-4xl sm:text-5xl lg:text-6xl">Advanced Lessons</h1>
+        <p className="mt-3 max-w-2xl text-lg text-stone-700">Pick any lesson, in any order. The level exam comes at the end.</p>
+        <div className="mt-8">
+          <Suspense fallback={<GateLoading />}>
+            <Lessons />
+          </Suspense>
+        </div>
       </Container>
     </main>
   )
+}
+
+async function Lessons() {
+  const state = await getAuthState()
+  if (state.status !== "signed-in") return null
+  const lessons = await withRls(state.claims, (tx) => listStudentLessons(tx, state.user.id, "advanced"))
+  return <StudentLessonList lessons={lessons} />
 }

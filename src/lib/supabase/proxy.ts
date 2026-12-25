@@ -5,7 +5,7 @@ import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
 // Pages that need a signed-in user. Finer checks (role, level) happen on the pages themselves.
-const PROTECTED_PREFIXES = ["/account", "/beginner", "/intermediate", "/advanced", "/admin"]
+const PROTECTED_PREFIXES = ["/account", "/beginner", "/intermediate", "/advanced", "/admin", "/instructor", "/moderator"]
 
 // Pages a signed-in user doesn't need, so they're sent to their account instead
 const SIGNED_OUT_ONLY = ["/sign-in", "/sign-up"]

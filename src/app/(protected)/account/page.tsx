@@ -7,7 +7,10 @@ import { Suspense } from "react"
 import { GateLoading } from "@/components/auth/AccessGate"
 import { SignOutButton } from "@/components/auth/SignOutButton"
 import { Container } from "@/components/layout/Container"
-import { requireUser } from "@/lib/auth/dal"
+import { StudentLessonList } from "@/components/lessons/StudentLessonList"
+import { withRls } from "@/db"
+import { getAuthState, requireUser } from "@/lib/auth/dal"
+import { listStudentLessons } from "@/lib/lessons/service"
 import {
   canAccessLevel,
   LEVEL_LABELS,
@@ -30,6 +33,11 @@ export default function AccountPage() {
 
 async function AccountDetails() {
   const user = await requireUser("/account")
+  const state = await getAuthState()
+  const lessons =
+    state.status === "signed-in" && LEVELS.some((level) => canAccessLevel(user, level))
+      ? await withRls(state.claims, (tx) => listStudentLessons(tx, user.id))
+      : []
   const details: [string, string][] = [
     ["Email", user.email],
     ["Role", ROLE_LABELS[user.role]],
@@ -40,7 +48,7 @@ async function AccountDetails() {
   return (
     <main className="flex-1 py-10 sm:py-16">
       <Container>
-        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl">
+        <h1 className="font-secondary-display text-4xl sm:text-5xl lg:text-6xl">
           {user.displayName ? `Welcome, ${user.displayName}` : "My Account"}
         </h1>
 
@@ -91,13 +99,28 @@ async function AccountDetails() {
           </section>
         </div>
 
+        {LEVELS.some((level) => canAccessLevel(user, level)) && (
+          <section aria-labelledby="my-lessons" className="mt-10">
+            <h2 id="my-lessons" className="font-secondary-display text-3xl sm:text-4xl">My Lessons</h2>
+            <p className="mt-2 text-stone-700">Open any lesson, in any order.</p>
+            <div className="mt-6 flex flex-col gap-8">
+              {LEVELS.filter((level) => canAccessLevel(user, level)).map((level) => (
+                <div key={level}>
+                  <h3 className="mb-3 text-xl font-semibold">{LEVEL_LABELS[level]}</h3>
+                  <StudentLessonList lessons={lessons.filter((l) => l.level === level)} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           {user.role === "admin" && (
             <Link
               href="/admin"
               className="flex h-12 items-center justify-center rounded-lg bg-stone-800 px-6 text-lg text-white transition-colors hover:bg-stone-900"
             >
-              Manage Users
+              Admin Dashboard
             </Link>
           )}
           <SignOutButton className="flex h-12 w-full cursor-pointer items-center justify-center rounded-lg border border-stone-300 bg-white px-6 text-lg text-stone-800 transition-colors hover:bg-stone-50 sm:w-auto" />

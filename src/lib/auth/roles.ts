@@ -52,3 +52,20 @@ export function canAccessLevel(user: AccessInfo, required: SkillLevel) {
     LEVEL_RANK[user.level] >= LEVEL_RANK[required]
   )
 }
+
+// Where each role's "home" is - used by the role badge in the header
+export function roleHomeHref(user: AccessInfo): string {
+  switch (user.role) {
+    case "admin":
+      return "/admin"
+    case "instructor":
+      return "/instructor"
+    case "moderator":
+      return "/moderator"
+    case "member":
+      // Straight to their lessons when they're placed and active, otherwise their account
+      return user.level && user.membershipStatus === "active" ? `/${user.level}` : "/account"
+    case "trial":
+      return "/tour"
+  }
+}

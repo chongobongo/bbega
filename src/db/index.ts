@@ -31,7 +31,7 @@ if (process.env.NODE_ENV !== "production") globalForDb.bbegaSql = client
 
 export const db = drizzle({ client, schema: { ...schema, ...relations } })
 
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 // The verified token claims from supabase.auth.getClaims()
 export type SessionClaims = { sub: string; [key: string]: unknown }

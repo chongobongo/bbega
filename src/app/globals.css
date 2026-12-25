@@ -23,7 +23,10 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* Manufacturing Consent - kept for the logo (class: font-display) */
   --font-display: var(--font-manufacturing-consent);
+  /* Roboto - all headlines (class: font-secondary-display) */
+  --font-secondary-display: var(--secondary-font-display);
 }
 
 html {

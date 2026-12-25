@@ -1,64 +1,47 @@
-// Admin - Manage Users
+// Admin - Overview tab
 // src\app\(protected)\admin\page.tsx
 //
-// Lists every account and lets an admin set its role, level and membership status.
+// A card for every admin section. New sections appear here automatically
+// once they're added to src/components/admin/admin-sections.ts.
 
 import type { Metadata } from "next"
-import { Suspense } from "react"
-import { GateLoading } from "@/components/auth/AccessGate"
-import { UserAccessForm } from "@/components/auth/UserAccessForm"
+import Link from "next/link"
+import { adminSections } from "@/components/admin/admin-sections"
 import { Container } from "@/components/layout/Container"
-import { desc } from "drizzle-orm"
-import { withRls } from "@/db"
-import { profiles } from "@/db/schema"
-import { getSessionClaims } from "@/lib/auth/dal"
 
 export const metadata: Metadata = {
-  title: "Manage Users | Bill Blair's Electric Guitar Academy",
+  title: "Admin Dashboard | Bill Blair's Electric Guitar Academy",
 }
 
-export default function AdminPage() {
+export default function AdminOverviewPage() {
   return (
     <main className="flex-1 py-10 sm:py-16">
       <Container>
-        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl">Manage Users</h1>
-        <p className="mt-3 max-w-2xl text-lg text-stone-700">
-          Set each person&apos;s role, lesson level and membership. Members need an active membership and a level to open
-          lessons.
-        </p>
-        <Suspense fallback={<GateLoading />}>
-          <UserList />
-        </Suspense>
+        <h1 className="font-secondary-display text-4xl sm:text-5xl lg:text-6xl">Admin Dashboard</h1>
+        <p className="mt-3 max-w-2xl text-lg text-stone-700">Everything for running the academy, one tab at a time.</p>
+
+        {/* 1 column on phones, 2 from sm, 3 from lg */}
+        <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {adminSections.map((section) => (
+            <li key={section.href}>
+              <Link
+                href={section.href}
+                className="flex h-full flex-col gap-2 rounded-lg border border-stone-200 bg-white p-5 shadow-sm transition-colors hover:border-blue-300 hover:bg-blue-50"
+              >
+                <span className="flex items-center justify-between gap-3">
+                  <span className="text-xl font-semibold text-stone-900">{section.label}</span>
+                  {!section.ready && (
+                    <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-600">
+                      Coming soon
+                    </span>
+                  )}
+                </span>
+                <span className="text-stone-700">{section.description}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </Container>
     </main>
-  )
-}
-
-async function UserList() {
-  // The admin gate already checked the role; the query also runs as this admin,
-  // so the database's own rules decide what comes back.
-  const claims = await getSessionClaims()
-  if (!claims) return null
-
-  let users
-  try {
-    users = await withRls(claims, (tx) => tx.select().from(profiles).orderBy(desc(profiles.createdAt)))
-  } catch {
-    return <p className="mt-8 text-red-700">Couldn&apos;t load users.</p>
-  }
-  if (users.length === 0) return <p className="mt-8 text-stone-600">No users yet.</p>
-
-  return (
-    <ul className="mt-8 flex flex-col gap-4">
-      {users.map((u) => (
-        <li key={u.id} className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <p className="font-semibold break-all text-stone-900">{u.displayName || u.email}</p>
-            {u.displayName && <p className="text-sm break-all text-stone-600">{u.email}</p>}
-          </div>
-          <UserAccessForm userId={u.id} role={u.role} level={u.level} membershipStatus={u.membershipStatus} />
-        </li>
-      ))}
-    </ul>
   )
 }

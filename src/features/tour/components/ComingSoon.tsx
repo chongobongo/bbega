@@ -23,7 +23,7 @@ export function ComingSoon({ title, description }: ComingSoonProps) {
           Coming Soon
         </span>
 
-        <h1 className="max-w-3xl font-display text-4xl text-balance sm:text-5xl lg:text-6xl">
+        <h1 className="max-w-3xl font-secondary-display text-4xl text-balance sm:text-5xl lg:text-6xl">
           {title}
         </h1>
 

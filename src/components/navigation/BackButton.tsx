@@ -1,7 +1,7 @@
 "use client"
 
 // Back Button - returns to the previous page on this site
-// src\components\ui\BackButton.tsx
+// src\components\navigation\BackButton.tsx
 //
 // If the visitor arrived from another website, or opened this page directly,
 // there is no previous page here to return to, so it goes to the fallback page instead.

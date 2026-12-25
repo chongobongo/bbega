@@ -10,7 +10,7 @@ export default function LessonExamplePage() {
   return (
     <main className="flex-1 py-10 sm:py-16">
       <Container>
-        <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl">Lesson Example Page</h1>
+        <h1 className="font-secondary-display text-3xl sm:text-4xl lg:text-5xl">Lesson Example Page</h1>
 
         {/* Phones and tablets: video, then tab underneath.
             Laptops and up (lg): video on the left, tab beside it. */}

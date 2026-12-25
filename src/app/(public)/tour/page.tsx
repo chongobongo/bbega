@@ -20,7 +20,7 @@ export default function TourPage() {
   return (
     <main className="flex-1 py-10 sm:py-16">
       <Container>
-        <h1 id="header" className="text-center font-display text-4xl text-balance sm:text-5xl lg:text-6xl">
+        <h1 id="header" className="text-center font-secondary-display text-4xl text-balance sm:text-5xl lg:text-6xl">
           Public Tour Page
         </h1>
 

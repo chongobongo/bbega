@@ -16,7 +16,7 @@ export default function AccountProblemPage() {
   return (
     <main className="flex flex-1 flex-col">
       <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-4 px-4 py-12 text-center">
-        <h1 className="max-w-4xl font-display text-4xl text-balance sm:text-5xl">We couldn&apos;t load your account</h1>
+        <h1 className="max-w-4xl font-secondary-display text-4xl text-balance sm:text-5xl">We couldn&apos;t load your account</h1>
         <p className="max-w-md text-lg text-pretty text-stone-700">
           You&apos;re signed in, but your account details are missing. Please contact us so we can fix it, or sign out
           and try again later.

@@ -22,6 +22,20 @@
       "when": 1797459230671,
       "tag": "0002_profile_triggers_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798076128572,
+      "tag": "0003_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798076137534,
+      "tag": "0004_lessons_grants",
+      "breakpoints": true
     }
   ]
 }

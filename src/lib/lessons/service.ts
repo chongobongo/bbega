@@ -1,0 +1,449 @@
+// Lesson service - the rules for creating, drafting, publishing, replacing and deleting lessons
+// src\lib\lessons\service.ts
+//
+// Server-only. Every function takes a database transaction from withRls(), so it runs as the
+// signed-in user and the database's security rules still apply (only admins can change lessons).
+// The Server Actions in src/app/(protected)/admin/lessons/actions.ts call these.
+
+import "server-only"
+import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm"
+import type { Transaction } from "@/db"
+import {
+  lessonHistory,
+  lessonProgress,
+  lessons,
+  lessonVersions,
+  lessonVideos,
+  type Lesson,
+  type LessonAction,
+  type LessonVersion,
+  type LessonVideo,
+  type SkillLevel,
+} from "@/db/schema"
+import { compareLessonNumbers, lessonLabel } from "./numbering"
+
+export class LessonError extends Error {}
+
+// ---------- Shapes the editor sends and receives ---------------------------
+
+export type VideoInput = {
+  id?: string // missing for a video added since the last save
+  kind: "main" | "extra"
+  title: string
+  tabTex: string | null
+}
+
+export type DraftInput = {
+  level: SkillLevel
+  number: number | null
+  part: number
+  title: string
+  description: string
+  notes: string
+  tabTex: string | null
+  videos: VideoInput[] // in display order; exactly one "main"
+}
+
+export type EditableLesson = {
+  lesson: Lesson
+  version: LessonVersion // the draft if there is one, otherwise the published version
+  videos: LessonVideo[]
+  hasDraft: boolean
+}
+
+export type PublishResult =
+  | { status: "published" }
+  | { status: "conflict"; existing: { id: string; label: string } }
+
+// ---------- Helpers -----------------------------------------------------------
+
+async function logHistory(tx: Transaction, lessonId: string, label: string, action: LessonAction, actorId: string, note?: string) {
+  await tx.insert(lessonHistory).values({ lessonId, lessonLabel: label, action, actorId, note: note ?? null })
+}
+
+async function getLessonOrThrow(tx: Transaction, lessonId: string) {
+  const [lesson] = await tx.select().from(lessons).where(eq(lessons.id, lessonId)).limit(1)
+  if (!lesson) throw new LessonError("That lesson wasn't found.")
+  return lesson
+}
+
+async function getVersion(tx: Transaction, versionId: string) {
+  const [version] = await tx.select().from(lessonVersions).where(eq(lessonVersions.id, versionId)).limit(1)
+  if (!version) throw new LessonError("That lesson's content wasn't found.")
+  return version
+}
+
+function labelOf(lesson: Lesson, version?: LessonVersion | null) {
+  return lessonLabel(
+    lesson.level ?? version?.level ?? null,
+    lesson.number ?? version?.number ?? null,
+    lesson.number !== null ? lesson.part : (version?.part ?? 0),
+    version?.title ?? "",
+  )
+}
+
+// Students who completed the old lesson count as having completed its replacement
+async function copyProgress(tx: Transaction, fromLessonId: string, toLessonId: string) {
+  await tx.execute(sql`
+    insert into public.lesson_progress (student_id, lesson_id, completed_at)
+    select student_id, ${toLessonId}, completed_at from public.lesson_progress where lesson_id = ${fromLessonId}
+    on conflict do nothing
+  `)
+}
+
+// Copies a version and its videos, for starting a draft from the published lesson
+async function copyVersion(tx: Transaction, source: LessonVersion) {
+  const { id: _id, createdAt: _c, updatedAt: _u, ...fields } = source
+  const [copy] = await tx.insert(lessonVersions).values(fields).returning()
+  const videos = await tx.select().from(lessonVideos).where(eq(lessonVideos.versionId, source.id))
+  if (videos.length) {
+    await tx.insert(lessonVideos).values(
+      videos.map(({ id: _vid, createdAt: _vc, updatedAt: _vu, versionId: _v, ...video }) => ({ ...video, versionId: copy.id })),
+    )
+  }
+  return copy
+}
+
+// ---------- Create and read ---------------------------------------------------
+
+export async function createLesson(tx: Transaction, actorId: string, level: SkillLevel = "beginner") {
+  const [lesson] = await tx.insert(lessons).values({ createdBy: actorId }).returning()
+  const [version] = await tx.insert(lessonVersions).values({ lessonId: lesson.id, level }).returning()
+  await tx.insert(lessonVideos).values({ versionId: version.id, kind: "main", title: "Main video", position: 0 })
+  await tx.update(lessons).set({ draftVersionId: version.id }).where(eq(lessons.id, lesson.id))
+  await logHistory(tx, lesson.id, lessonLabel(level, null, 0, ""), "created", actorId)
+  return lesson.id
+}
+
+export async function getEditableLesson(tx: Transaction, lessonId: string): Promise<EditableLesson | null> {
+  const [lesson] = await tx.select().from(lessons).where(eq(lessons.id, lessonId)).limit(1)
+  if (!lesson) return null
+  const versionId = lesson.draftVersionId ?? lesson.publishedVersionId
+  if (!versionId) return null
+  const version = await getVersion(tx, versionId)
+  const videos = await tx
+    .select()
+    .from(lessonVideos)
+    .where(eq(lessonVideos.versionId, versionId))
+    .orderBy(asc(lessonVideos.position))
+  return { lesson, version, videos, hasDraft: lesson.draftVersionId !== null && lesson.publishedVersionId !== null }
+}
+
+// ---------- Save a draft --------------------------------------------------------
+
+export async function saveDraft(tx: Transaction, lessonId: string, input: DraftInput) {
+  const lesson = await getLessonOrThrow(tx, lessonId)
+  if (lesson.status === "repository") throw new LessonError("Restore this lesson from the Repository before editing it.")
+  if (input.videos.filter((v) => v.kind === "main").length !== 1) throw new LessonError("A lesson needs exactly one main video.")
+
+  // Editing a published lesson starts a draft copy, so students keep seeing the published version
+  let draftId = lesson.draftVersionId
+  if (!draftId) {
+    if (!lesson.publishedVersionId) throw new LessonError("That lesson has no content to edit.")
+    const draft = await copyVersion(tx, await getVersion(tx, lesson.publishedVersionId))
+    draftId = draft.id
+    await tx.update(lessons).set({ draftVersionId: draftId, updatedAt: new Date() }).where(eq(lessons.id, lessonId))
+  }
+
+  await tx
+    .update(lessonVersions)
+    .set({
+      level: input.level,
+      number: input.number,
+      part: input.part,
+      title: input.title.trim(),
+      description: input.description.trim(),
+      notes: input.notes,
+      tabTex: input.tabTex?.trim() ? input.tabTex : null,
+      updatedAt: new Date(),
+    })
+    .where(eq(lessonVersions.id, draftId))
+
+  // Videos: keep the ones still listed (matched by id), add new ones, remove the rest.
+  // A draft copied from the published version has new ids, so match those by position instead.
+  const existing = await tx.select().from(lessonVideos).where(eq(lessonVideos.versionId, draftId)).orderBy(asc(lessonVideos.position))
+  const existingIds = new Set(existing.map((v) => v.id))
+  const keptIds: string[] = []
+  const saved: { id: string; kind: "main" | "extra"; title: string; tabTex: string | null }[] = []
+
+  for (const [position, video] of input.videos.entries()) {
+    const fields = { kind: video.kind, title: video.title.trim(), tabTex: video.tabTex?.trim() ? video.tabTex : null, position, updatedAt: new Date() }
+    const match =
+      video.id && existingIds.has(video.id)
+        ? video.id
+        : video.id
+          ? existing[input.videos.findIndex((v) => v.id === video.id)]?.id // copied draft: same order
+          : undefined
+
+    if (match && !keptIds.includes(match)) {
+      await tx.update(lessonVideos).set(fields).where(eq(lessonVideos.id, match))
+      keptIds.push(match)
+      saved.push({ id: match, ...fields })
+    } else {
+      const [created] = await tx.insert(lessonVideos).values({ ...fields, versionId: draftId }).returning({ id: lessonVideos.id })
+      keptIds.push(created.id)
+      saved.push({ id: created.id, ...fields })
+    }
+  }
+
+  await tx
+    .delete(lessonVideos)
+    .where(keptIds.length ? and(eq(lessonVideos.versionId, draftId), notInArray(lessonVideos.id, keptIds)) : eq(lessonVideos.versionId, draftId))
+
+  return { savedAt: new Date().toISOString(), videos: saved.map(({ id, kind, title, tabTex }) => ({ id, kind, title, tabTex })) }
+}
+
+// ---------- Publish, replace, unpublish ----------------------------------------
+
+export async function publishLesson(tx: Transaction, actorId: string, lessonId: string, replace: boolean): Promise<PublishResult> {
+  const lesson = await getLessonOrThrow(tx, lessonId)
+  if (lesson.status === "repository") throw new LessonError("Restore this lesson from the Repository instead.")
+  if (!lesson.draftVersionId) throw new LessonError("There are no changes to publish.")
+
+  const draft = await getVersion(tx, lesson.draftVersionId)
+  if (!draft.title) throw new LessonError("Give the lesson a title before publishing.")
+  if (draft.number === null) throw new LessonError("Give the lesson a number before publishing.")
+
+  // Is another lesson already live (or reserved) at this level and number?
+  const [existing] = await tx
+    .select()
+    .from(lessons)
+    .where(
+      and(
+        eq(lessons.level, draft.level),
+        eq(lessons.number, draft.number),
+        eq(lessons.part, draft.part),
+        inArray(lessons.status, ["published", "unpublished"]),
+        ne(lessons.id, lessonId),
+      ),
+    )
+    .limit(1)
+
+  if (existing) {
+    const existingVersion = existing.publishedVersionId ? await getVersion(tx, existing.publishedVersionId) : null
+    const existingLabel = labelOf(existing, existingVersion)
+    if (!replace) return { status: "conflict", existing: { id: existing.id, label: existingLabel } }
+
+    // Replace: the old lesson goes to the Repository, keeping its number for a later swap back
+    await tx.update(lessons).set({ status: "repository", updatedAt: new Date() }).where(eq(lessons.id, existing.id))
+    await copyProgress(tx, existing.id, lessonId)
+    await logHistory(tx, existing.id, existingLabel, "replaced", actorId, `Replaced by: ${draft.title}`)
+  }
+
+  const oldPublishedId = lesson.publishedVersionId
+  await tx
+    .update(lessons)
+    .set({
+      status: "published",
+      level: draft.level,
+      number: draft.number,
+      part: draft.part,
+      publishedVersionId: draft.id,
+      draftVersionId: null,
+      unpublishNote: null,
+      publishedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(lessons.id, lessonId))
+
+  // The previous published content is no longer needed (its videos' files are removed
+  // from the video service once one is connected)
+  if (oldPublishedId && oldPublishedId !== draft.id) {
+    await tx.delete(lessonVersions).where(eq(lessonVersions.id, oldPublishedId))
+  }
+
+  await logHistory(tx, lessonId, lessonLabel(draft.level, draft.number, draft.part, draft.title), "published", actorId)
+  return { status: "published" }
+}
+
+export async function unpublishLesson(tx: Transaction, actorId: string, lessonId: string, note: string | null) {
+  const lesson = await getLessonOrThrow(tx, lessonId)
+  if (lesson.status !== "published") throw new LessonError("Only a published lesson can be unpublished.")
+  await tx
+    .update(lessons)
+    .set({ status: "unpublished", unpublishNote: note?.trim() || null, updatedAt: new Date() })
+    .where(eq(lessons.id, lessonId))
+  const version = lesson.publishedVersionId ? await getVersion(tx, lesson.publishedVersionId) : null
+  await logHistory(tx, lessonId, labelOf(lesson, version), "unpublished", actorId, note?.trim() || undefined)
+}
+
+// Puts an unpublished lesson back as it was (its number was kept reserved)
+export async function republishLesson(tx: Transaction, actorId: string, lessonId: string) {
+  const lesson = await getLessonOrThrow(tx, lessonId)
+  if (lesson.status !== "unpublished") throw new LessonError("Only an unpublished lesson can be republished.")
+  await tx
+    .update(lessons)
+    .set({ status: "published", unpublishNote: null, updatedAt: new Date() })
+    .where(eq(lessons.id, lessonId))
+  const version = lesson.publishedVersionId ? await getVersion(tx, lesson.publishedVersionId) : null
+  await logHistory(tx, lessonId, labelOf(lesson, version), "republished", actorId)
+}
+
+// Throws away unpublished edits to a published lesson
+export async function discardDraft(tx: Transaction, actorId: string, lessonId: string) {
+  const lesson = await getLessonOrThrow(tx, lessonId)
+  if (!lesson.draftVersionId || !lesson.publishedVersionId) throw new LessonError("There are no draft changes to discard.")
+  const draftId = lesson.draftVersionId
+  await tx.update(lessons).set({ draftVersionId: null, updatedAt: new Date() }).where(eq(lessons.id, lessonId))
+  await tx.delete(lessonVersions).where(eq(lessonVersions.id, draftId))
+  const version = await getVersion(tx, lesson.publishedVersionId)
+  await logHistory(tx, lessonId, labelOf(lesson, version), "draft_discarded", actorId)
+}
+
+// ---------- Repository -------------------------------------------------------------
+
+// Swaps a Repository lesson back into its old place; whatever is there now goes to the Repository
+export async function restoreLesson(tx: Transaction, actorId: string, lessonId: string) {
+  const lesson = await getLessonOrThrow(tx, lessonId)
+  if (lesson.status !== "repository") throw new LessonError("Only a Repository lesson can be restored.")
+  if (!lesson.publishedVersionId || lesson.level === null || lesson.number === null) {
+    throw new LessonError("This lesson was never published, so it has no place to return to.")
+  }
+  const version = await getVersion(tx, lesson.publishedVersionId)
+  const label = labelOf(lesson, version)
+
+  const [occupant] = await tx
+    .select()
+    .from(lessons)
+    .where(
+      and(
+        eq(lessons.level, lesson.level),
+        eq(lessons.number, lesson.number),
+        eq(lessons.part, lesson.part ?? 0),
+        inArray(lessons.status, ["published", "unpublished"]),
+      ),
+    )
+    .limit(1)
+
+  if (occupant) {
+    const occupantVersion = occupant.publishedVersionId ? await getVersion(tx, occupant.publishedVersionId) : null
+    await tx.update(lessons).set({ status: "repository", updatedAt: new Date() }).where(eq(lessons.id, occupant.id))
+    await copyProgress(tx, occupant.id, lessonId)
+    await logHistory(tx, occupant.id, labelOf(occupant, occupantVersion), "replaced", actorId, `Swapped out for: ${version.title}`)
+  }
+
+  await tx.update(lessons).set({ status: "published", unpublishNote: null, updatedAt: new Date() }).where(eq(lessons.id, lessonId))
+  await logHistory(tx, lessonId, label, "restored", actorId)
+}
+
+// Permanent. Only for Repository lessons and drafts that were never published.
+export async function deleteLesson(tx: Transaction, actorId: string, lessonId: string) {
+  const lesson = await getLessonOrThrow(tx, lessonId)
+  if (lesson.status !== "repository" && lesson.status !== "draft") {
+    throw new LessonError("Only Repository lessons and unpublished drafts can be deleted. Unpublish or replace it first.")
+  }
+  const versionId = lesson.publishedVersionId ?? lesson.draftVersionId
+  const version = versionId ? await getVersion(tx, versionId) : null
+  // History stays after the lesson is gone; its lesson link is cleared automatically
+  await logHistory(tx, lessonId, labelOf(lesson, version), "deleted", actorId)
+  await tx.delete(lessons).where(eq(lessons.id, lessonId))
+  // Video files are removed from the video service here once one is connected
+}
+
+// ---------- Lists ------------------------------------------------------------------------
+
+export type AdminLessonRow = {
+  id: string
+  status: Lesson["status"]
+  level: SkillLevel
+  number: number | null
+  part: number
+  title: string
+  hasDraft: boolean
+  unpublishNote: string | null
+  updatedAt: Date
+}
+
+// Every lesson for the Lesson Maker. Drafts show where they'll go; published lessons where they are.
+export async function listAdminLessons(tx: Transaction, statuses: Lesson["status"][]): Promise<AdminLessonRow[]> {
+  const rows = await tx.select().from(lessons).where(inArray(lessons.status, statuses))
+  const versionIds = rows.map((l) => l.draftVersionId ?? l.publishedVersionId).filter((id): id is string => !!id)
+  const versions = versionIds.length ? await tx.select().from(lessonVersions).where(inArray(lessonVersions.id, versionIds)) : []
+  const byId = new Map(versions.map((v) => [v.id, v]))
+
+  return rows
+    .map((l) => {
+      const shown = byId.get(l.draftVersionId ?? l.publishedVersionId ?? "")
+      const live = l.status !== "draft" && l.level !== null
+      return {
+        id: l.id,
+        status: l.status,
+        level: (live ? l.level : shown?.level) ?? "beginner",
+        number: live ? l.number : (shown?.number ?? null),
+        part: (live ? l.part : shown?.part) ?? 0,
+        title: shown?.title ?? "",
+        hasDraft: l.draftVersionId !== null && l.publishedVersionId !== null,
+        unpublishNote: l.unpublishNote,
+        updatedAt: l.updatedAt,
+      }
+    })
+    .sort((a, b) =>
+      a.number === null ? 1 : b.number === null ? -1 : compareLessonNumbers({ number: a.number, part: a.part }, { number: b.number, part: b.part }),
+    )
+}
+
+export type StudentLessonRow = {
+  id: string
+  level: SkillLevel
+  number: number
+  part: number
+  title: string
+  description: string
+  completed: boolean
+}
+
+// Published lessons the signed-in student can open (the database's rules decide which)
+export async function listStudentLessons(tx: Transaction, studentId: string, level?: SkillLevel): Promise<StudentLessonRow[]> {
+  const rows = await tx
+    .select({
+      id: lessons.id,
+      level: lessons.level,
+      number: lessons.number,
+      part: lessons.part,
+      title: lessonVersions.title,
+      description: lessonVersions.description,
+      completedAt: lessonProgress.completedAt,
+    })
+    .from(lessons)
+    .innerJoin(lessonVersions, eq(lessonVersions.id, lessons.publishedVersionId))
+    .leftJoin(lessonProgress, and(eq(lessonProgress.lessonId, lessons.id), eq(lessonProgress.studentId, studentId)))
+    .where(level ? and(eq(lessons.status, "published"), eq(lessons.level, level)) : eq(lessons.status, "published"))
+    .orderBy(asc(lessons.number), asc(lessons.part))
+
+  return rows.map((r) => ({
+    id: r.id,
+    level: r.level as SkillLevel,
+    number: r.number as number,
+    part: r.part ?? 0,
+    title: r.title,
+    description: r.description,
+    completed: r.completedAt !== null,
+  }))
+}
+
+export type LessonPageData = {
+  lesson: Lesson
+  version: LessonVersion
+  videos: LessonVideo[]
+}
+
+// One published lesson, for students (only returns it if the database lets them see it)
+export async function getPublishedLesson(tx: Transaction, level: SkillLevel, number: number, part: number): Promise<LessonPageData | null> {
+  const [lesson] = await tx
+    .select()
+    .from(lessons)
+    .where(and(eq(lessons.level, level), eq(lessons.number, number), eq(lessons.part, part), eq(lessons.status, "published")))
+    .limit(1)
+  if (!lesson?.publishedVersionId) return null
+  const version = await getVersion(tx, lesson.publishedVersionId)
+  const videos = await tx.select().from(lessonVideos).where(eq(lessonVideos.versionId, version.id)).orderBy(asc(lessonVideos.position))
+  return { lesson, version, videos }
+}
+
+export async function setLessonComplete(tx: Transaction, studentId: string, lessonId: string, complete: boolean) {
+  if (complete) {
+    await tx.insert(lessonProgress).values({ studentId, lessonId }).onConflictDoNothing()
+  } else {
+    await tx.delete(lessonProgress).where(and(eq(lessonProgress.studentId, studentId), eq(lessonProgress.lessonId, lessonId)))
+  }
+}

@@ -10,7 +10,7 @@ export default function HomePage() {
       <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-4 px-4 py-12 text-center">
         <h1
           id="header"
-          className="max-w-4xl font-display text-4xl text-balance sm:text-5xl lg:text-6xl"
+          className="max-w-4xl font-secondary-display text-4xl text-balance sm:text-5xl lg:text-6xl"
         >
           Bill Blair&apos;s Electric Guitar Academy
         </h1>

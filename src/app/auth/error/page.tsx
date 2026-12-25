@@ -12,7 +12,7 @@ export default function AuthErrorPage() {
   return (
     <main className="flex flex-1 flex-col">
       <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-4 px-4 py-12 text-center">
-        <h1 className="max-w-4xl font-display text-4xl text-balance sm:text-5xl">That link didn&apos;t work</h1>
+        <h1 className="max-w-4xl font-secondary-display text-4xl text-balance sm:text-5xl">That link didn&apos;t work</h1>
         <p className="max-w-md text-lg text-pretty text-stone-700">
           The confirmation link may have expired or already been used. Try signing in. If your account isn&apos;t
           confirmed yet, sign up again to get a new link.
