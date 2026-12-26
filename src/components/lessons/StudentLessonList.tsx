@@ -2,10 +2,11 @@
 // src\components\lessons\StudentLessonList.tsx
 
 import Link from "next/link"
+import type { LessonListItem } from "@/lib/lessons/media"
 import { formatLessonNumber, lessonSlug } from "@/lib/lessons/numbering"
-import type { StudentLessonRow } from "@/lib/lessons/service"
+import { formatDuration } from "@/lib/video/types"
 
-export function StudentLessonList({ lessons }: { lessons: StudentLessonRow[] }) {
+export function StudentLessonList({ lessons }: { lessons: LessonListItem[] }) {
   if (lessons.length === 0) return <p className="text-stone-600">Lessons are on their way. Check back soon!</p>
 
   return (
@@ -14,10 +15,22 @@ export function StudentLessonList({ lessons }: { lessons: StudentLessonRow[] }) 
         <li key={lesson.id}>
           <Link
             href={`/${lesson.level}/lessons/${lessonSlug(lesson.number, lesson.part)}`}
-            className="flex items-start gap-4 p-4 hover:bg-stone-50"
+            className="flex items-start gap-3 p-3 hover:bg-stone-50 sm:gap-4 sm:p-4"
           >
-            <span className="w-14 shrink-0 text-lg font-semibold text-stone-900">{formatLessonNumber(lesson.number, lesson.part)}</span>
+            {/* Cover image (16:9), from the lesson's main video */}
+            <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded bg-stone-200 sm:w-40">
+              {lesson.coverUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- Mux already serves a sized, private image
+                <img src={lesson.coverUrl} alt="" loading="lazy" className="size-full object-cover" />
+              )}
+              {lesson.durationSeconds !== null && (
+                <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1.5 text-xs text-white">
+                  {formatDuration(lesson.durationSeconds)}
+                </span>
+              )}
+            </span>
             <span className="flex-1">
+              <span className="block text-sm font-semibold text-blue-700">Lesson {formatLessonNumber(lesson.number, lesson.part)}</span>
               <span className="block font-medium text-stone-900">{lesson.title}</span>
               {lesson.description && <span className="block text-sm text-stone-600">{lesson.description}</span>}
             </span>

@@ -36,6 +36,13 @@
       "when": 1798076137534,
       "tag": "0004_lessons_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798322775893,
+      "tag": "0005_lesson_video_mux",
+      "breakpoints": true
     }
   ]
 }

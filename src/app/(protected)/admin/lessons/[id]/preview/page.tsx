@@ -13,7 +13,7 @@ import { getSessionClaims } from "@/lib/auth/dal"
 import { LEVEL_LABELS } from "@/lib/auth/roles"
 import { formatLessonNumber } from "@/lib/lessons/numbering"
 import { getEditableLesson } from "@/lib/lessons/service"
-import { video } from "@/lib/video"
+import { playableVideos } from "@/lib/lessons/media"
 
 export const metadata: Metadata = {
   title: "Preview Lesson | Bill Blair's Electric Guitar Academy",
@@ -40,15 +40,7 @@ async function Preview({ params }: { params: Promise<{ id: string }> }) {
   if (!editable) notFound()
   const { version, videos } = editable
 
-  const playable = await Promise.all(
-    videos.map(async (v) => ({
-      id: v.id,
-      kind: v.kind,
-      title: v.title,
-      tabTex: v.tabTex,
-      playbackUrl: v.providerAssetId ? await video.getPlaybackUrl(v.providerAssetId) : null,
-    })),
-  )
+  const playable = await playableVideos(videos)
 
   return (
     <>

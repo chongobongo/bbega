@@ -15,6 +15,10 @@
   },
   "dependencies": {
     "@coderline/alphatab": "^1.9.0",
+    "@mux/mux-player-react": "^3.14.1",
+    "@mux/mux-uploader-react": "^1.6.1",
+    "@mux/ts": "^16.8.0",
+    "@mux/upchunk": "^3.5.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "class-variance-authority": "^0.7.1",

@@ -31,6 +31,7 @@ export type VideoInput = {
   kind: "main" | "extra"
   title: string
   tabTex: string | null
+  coverTimeSeconds: number | null
 }
 
 export type DraftInput = {
@@ -52,7 +53,7 @@ export type EditableLesson = {
 }
 
 export type PublishResult =
-  | { status: "published" }
+  | { status: "published"; orphanAssetIds: string[] }
   | { status: "conflict"; existing: { id: string; label: string } }
 
 // ---------- Helpers -----------------------------------------------------------
@@ -80,6 +81,26 @@ function labelOf(lesson: Lesson, version?: LessonVersion | null) {
     lesson.number !== null ? lesson.part : (version?.part ?? 0),
     version?.title ?? "",
   )
+}
+
+// Of these stored videos, which are no longer used by any lesson version?
+// Those can be deleted from the video service (after the database change is saved).
+export async function unreferencedAssets(tx: Transaction, assetIds: (string | null)[]): Promise<string[]> {
+  const ids = [...new Set(assetIds.filter((id): id is string => !!id))]
+  if (ids.length === 0) return []
+  const stillUsed = await tx
+    .select({ id: lessonVideos.providerAssetId })
+    .from(lessonVideos)
+    .where(inArray(lessonVideos.providerAssetId, ids))
+  const used = new Set(stillUsed.map((r) => r.id))
+  return ids.filter((id) => !used.has(id))
+}
+
+async function assetIdsOfVersions(tx: Transaction, versionIds: (string | null)[]) {
+  const ids = versionIds.filter((id): id is string => !!id)
+  if (ids.length === 0) return []
+  const rows = await tx.select({ id: lessonVideos.providerAssetId }).from(lessonVideos).where(inArray(lessonVideos.versionId, ids))
+  return rows.map((r) => r.id)
 }
 
 // Students who completed the old lesson count as having completed its replacement
@@ -167,7 +188,14 @@ export async function saveDraft(tx: Transaction, lessonId: string, input: DraftI
   const saved: { id: string; kind: "main" | "extra"; title: string; tabTex: string | null }[] = []
 
   for (const [position, video] of input.videos.entries()) {
-    const fields = { kind: video.kind, title: video.title.trim(), tabTex: video.tabTex?.trim() ? video.tabTex : null, position, updatedAt: new Date() }
+    const fields = {
+      kind: video.kind,
+      title: video.title.trim(),
+      tabTex: video.tabTex?.trim() ? video.tabTex : null,
+      coverTimeSeconds: video.coverTimeSeconds,
+      position,
+      updatedAt: new Date(),
+    }
     const match =
       video.id && existingIds.has(video.id)
         ? video.id
@@ -186,11 +214,16 @@ export async function saveDraft(tx: Transaction, lessonId: string, input: DraftI
     }
   }
 
+  const removed = existing.filter((v) => !keptIds.includes(v.id))
   await tx
     .delete(lessonVideos)
     .where(keptIds.length ? and(eq(lessonVideos.versionId, draftId), notInArray(lessonVideos.id, keptIds)) : eq(lessonVideos.versionId, draftId))
 
-  return { savedAt: new Date().toISOString(), videos: saved.map(({ id, kind, title, tabTex }) => ({ id, kind, title, tabTex })) }
+  return {
+    savedAt: new Date().toISOString(),
+    videos: saved.map(({ id, kind, title, tabTex }) => ({ id, kind, title, tabTex })),
+    orphanAssetIds: await unreferencedAssets(tx, removed.map((v) => v.providerAssetId)),
+  }
 }
 
 // ---------- Publish, replace, unpublish ----------------------------------------
@@ -248,12 +281,15 @@ export async function publishLesson(tx: Transaction, actorId: string, lessonId: 
 
   // The previous published content is no longer needed (its videos' files are removed
   // from the video service once one is connected)
+  let orphanAssetIds: string[] = []
   if (oldPublishedId && oldPublishedId !== draft.id) {
+    const oldAssets = await assetIdsOfVersions(tx, [oldPublishedId])
     await tx.delete(lessonVersions).where(eq(lessonVersions.id, oldPublishedId))
+    orphanAssetIds = await unreferencedAssets(tx, oldAssets)
   }
 
   await logHistory(tx, lessonId, lessonLabel(draft.level, draft.number, draft.part, draft.title), "published", actorId)
-  return { status: "published" }
+  return { status: "published", orphanAssetIds }
 }
 
 export async function unpublishLesson(tx: Transaction, actorId: string, lessonId: string, note: string | null) {
@@ -284,10 +320,12 @@ export async function discardDraft(tx: Transaction, actorId: string, lessonId: s
   const lesson = await getLessonOrThrow(tx, lessonId)
   if (!lesson.draftVersionId || !lesson.publishedVersionId) throw new LessonError("There are no draft changes to discard.")
   const draftId = lesson.draftVersionId
+  const draftAssets = await assetIdsOfVersions(tx, [draftId])
   await tx.update(lessons).set({ draftVersionId: null, updatedAt: new Date() }).where(eq(lessons.id, lessonId))
   await tx.delete(lessonVersions).where(eq(lessonVersions.id, draftId))
   const version = await getVersion(tx, lesson.publishedVersionId)
   await logHistory(tx, lessonId, labelOf(lesson, version), "draft_discarded", actorId)
+  return { orphanAssetIds: await unreferencedAssets(tx, draftAssets) }
 }
 
 // ---------- Repository -------------------------------------------------------------
@@ -335,9 +373,11 @@ export async function deleteLesson(tx: Transaction, actorId: string, lessonId: s
   const versionId = lesson.publishedVersionId ?? lesson.draftVersionId
   const version = versionId ? await getVersion(tx, versionId) : null
   // History stays after the lesson is gone; its lesson link is cleared automatically
+  const allVersions = await tx.select({ id: lessonVersions.id }).from(lessonVersions).where(eq(lessonVersions.lessonId, lessonId))
+  const assets = await assetIdsOfVersions(tx, allVersions.map((v) => v.id))
   await logHistory(tx, lessonId, labelOf(lesson, version), "deleted", actorId)
-  await tx.delete(lessons).where(eq(lessons.id, lessonId))
-  // Video files are removed from the video service here once one is connected
+  await tx.delete(lessons).where(eq(lessons.id, lessonId)) // removes its versions and videos too
+  return { orphanAssetIds: await unreferencedAssets(tx, assets) }
 }
 
 // ---------- Lists ------------------------------------------------------------------------
@@ -446,4 +486,110 @@ export async function setLessonComplete(tx: Transaction, studentId: string, less
   } else {
     await tx.delete(lessonProgress).where(and(eq(lessonProgress.studentId, studentId), eq(lessonProgress.lessonId, lessonId)))
   }
+}
+
+// ---------- Videos ------------------------------------------------------------------------
+
+// Checks a video slot belongs to this lesson's draft (uploads always go into the draft,
+// so students keep the published video until Bill publishes)
+export async function getDraftVideo(tx: Transaction, lessonId: string, videoId: string) {
+  const lesson = await getLessonOrThrow(tx, lessonId)
+  if (!lesson.draftVersionId) throw new LessonError("Save the lesson first, then upload.")
+  const [videoRow] = await tx
+    .select()
+    .from(lessonVideos)
+    .where(and(eq(lessonVideos.id, videoId), eq(lessonVideos.versionId, lesson.draftVersionId)))
+    .limit(1)
+  if (!videoRow) throw new LessonError("Save the lesson first, then upload.")
+  return videoRow
+}
+
+// A new upload has started for this slot. Returns the slot's previous video if nothing
+// else uses it any more, so it can be deleted from the video service.
+export async function recordUploadStarted(tx: Transaction, videoId: string, provider: string, uploadId: string) {
+  const [before] = await tx.select().from(lessonVideos).where(eq(lessonVideos.id, videoId)).limit(1)
+  await tx
+    .update(lessonVideos)
+    .set({
+      provider,
+      providerUploadId: uploadId,
+      providerAssetId: null,
+      playbackId: null,
+      status: "uploading",
+      errorMessage: null,
+      durationSeconds: null,
+      aspectRatio: null,
+      coverTimeSeconds: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(lessonVideos.id, videoId))
+  return { orphanAssetIds: await unreferencedAssets(tx, [before?.providerAssetId ?? null]) }
+}
+
+export type VideoUpdate =
+  | { state: "uploading" }
+  | { state: "processing"; assetId: string }
+  | { state: "ready"; assetId: string; playbackId: string; durationSeconds: number | null; aspectRatio: string | null }
+  | { state: "error"; message: string }
+
+// Saves what the video service reports. Only touches rows still waiting on that upload or video,
+// so a late message about a replaced upload can't overwrite the newer one.
+export async function applyVideoUpdate(
+  tx: Transaction,
+  match: { uploadId?: string | null; assetId?: string | null },
+  update: VideoUpdate,
+) {
+  const conditions = [
+    match.uploadId ? eq(lessonVideos.providerUploadId, match.uploadId) : undefined,
+    match.assetId ? eq(lessonVideos.providerAssetId, match.assetId) : undefined,
+  ].filter((c) => c !== undefined)
+  if (conditions.length === 0) return 0
+  const matches = conditions.length === 1 ? conditions[0] : sql`(${conditions[0]} or ${conditions[1]})`
+  // Status only moves forward: Mux can resend or reorder messages, and a stale one must never
+  // knock a finished video back to "processing" or "error" (students would lose the video)
+  const where =
+    update.state === "ready"
+      ? and(matches, inArray(lessonVideos.status, ["uploading", "processing", "error", "ready"]))
+      : update.state === "processing"
+        ? and(matches, inArray(lessonVideos.status, ["uploading", "processing"]))
+        : and(matches, inArray(lessonVideos.status, ["uploading", "processing"]))
+
+  const fields =
+    update.state === "ready"
+      ? {
+          status: "ready" as const,
+          providerAssetId: update.assetId,
+          playbackId: update.playbackId,
+          durationSeconds: update.durationSeconds,
+          aspectRatio: update.aspectRatio,
+          errorMessage: null,
+        }
+      : update.state === "processing"
+        ? { status: "processing" as const, providerAssetId: update.assetId, errorMessage: null }
+        : update.state === "error"
+          ? { status: "error" as const, errorMessage: update.message }
+          : { status: "uploading" as const }
+
+  const updated = await tx.update(lessonVideos).set({ ...fields, updatedAt: new Date() }).where(where).returning({ id: lessonVideos.id })
+  return updated.length
+}
+
+export async function getVideo(tx: Transaction, videoId: string) {
+  const [videoRow] = await tx.select().from(lessonVideos).where(eq(lessonVideos.id, videoId)).limit(1)
+  return videoRow ?? null
+}
+
+// Every main video's cover for a list of lessons (published versions), for lesson lists
+export async function mainVideosForLessons(tx: Transaction, lessonIds: string[]) {
+  if (lessonIds.length === 0) return []
+  return tx
+    .select({
+      lessonId: lessons.id,
+      playbackId: lessonVideos.playbackId,
+      coverTimeSeconds: lessonVideos.coverTimeSeconds,
+      durationSeconds: lessonVideos.durationSeconds,
+    })
+    .from(lessons)
+    .innerJoin(lessonVideos, and(eq(lessonVideos.versionId, lessons.publishedVersionId), eq(lessonVideos.kind, "main")))
+    .where(inArray(lessons.id, lessonIds))
 }

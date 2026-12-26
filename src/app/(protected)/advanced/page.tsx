@@ -8,6 +8,7 @@ import { Container } from "@/components/layout/Container"
 import { StudentLessonList } from "@/components/lessons/StudentLessonList"
 import { withRls } from "@/db"
 import { getAuthState } from "@/lib/auth/dal"
+import { withCovers } from "@/lib/lessons/media"
 import { listStudentLessons } from "@/lib/lessons/service"
 
 export const metadata: Metadata = {
@@ -33,6 +34,6 @@ export default function AdvancedPage() {
 async function Lessons() {
   const state = await getAuthState()
   if (state.status !== "signed-in") return null
-  const lessons = await withRls(state.claims, (tx) => listStudentLessons(tx, state.user.id, "advanced"))
+  const lessons = await withRls(state.claims, async (tx) => withCovers(tx, await listStudentLessons(tx, state.user.id, "advanced")))
   return <StudentLessonList lessons={lessons} />
 }

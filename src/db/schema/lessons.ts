@@ -122,16 +122,22 @@ export const lessonVideos = pgTable(
     title: text("title").notNull().default(""),
     position: integer("position").notNull().default(0),
     tabTex: text("tab_tex"), // extra videos can have their own tab
-    // Filled in by the video service once one is connected (src/lib/video)
+    // Filled in by the video service (src/lib/video). provider is "mux" today.
     provider: text("provider"),
-    providerAssetId: text("provider_asset_id"),
+    providerUploadId: text("provider_upload_id"), // the upload in progress
+    providerAssetId: text("provider_asset_id"), // the stored video
+    playbackId: text("playback_id"), // used for private playback links
     status: lessonVideoStatus("status").notNull().default("empty"),
+    errorMessage: text("error_message"),
     durationSeconds: integer("duration_seconds"),
-    coverTimeSeconds: integer("cover_time_seconds"),
+    aspectRatio: text("aspect_ratio"), // e.g. "16:9", read from the video
+    coverTimeSeconds: integer("cover_time_seconds"), // which moment is the cover image
     ...timestamps,
   },
   (t) => [
     index("lesson_videos_version_idx").on(t.versionId),
+    index("lesson_videos_upload_idx").on(t.providerUploadId),
+    index("lesson_videos_asset_idx").on(t.providerAssetId),
     pgPolicy("Admins manage lesson videos", { for: "all", to: authenticatedRole, using: adminOnly, withCheck: adminOnly }),
     pgPolicy("Students read videos of published versions", {
       for: "select",

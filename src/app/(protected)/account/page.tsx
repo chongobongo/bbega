@@ -10,6 +10,7 @@ import { Container } from "@/components/layout/Container"
 import { StudentLessonList } from "@/components/lessons/StudentLessonList"
 import { withRls } from "@/db"
 import { getAuthState, requireUser } from "@/lib/auth/dal"
+import { withCovers } from "@/lib/lessons/media"
 import { listStudentLessons } from "@/lib/lessons/service"
 import {
   canAccessLevel,
@@ -36,7 +37,7 @@ async function AccountDetails() {
   const state = await getAuthState()
   const lessons =
     state.status === "signed-in" && LEVELS.some((level) => canAccessLevel(user, level))
-      ? await withRls(state.claims, (tx) => listStudentLessons(tx, user.id))
+      ? await withRls(state.claims, async (tx) => withCovers(tx, await listStudentLessons(tx, user.id)))
       : []
   const details: [string, string][] = [
     ["Email", user.email],

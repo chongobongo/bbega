@@ -12,6 +12,8 @@ import { withRls } from "@/db"
 import { getSessionClaims } from "@/lib/auth/dal"
 import { formatLessonNumber } from "@/lib/lessons/numbering"
 import { getEditableLesson } from "@/lib/lessons/service"
+import { videoConfigured } from "@/lib/video"
+import { videoInfoFromRow } from "@/lib/video/server-helpers"
 
 export const metadata: Metadata = {
   title: "Edit Lesson | Bill Blair's Electric Guitar Academy",
@@ -48,13 +50,28 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
     description: version.description,
     notes: version.notes,
     tabTex: version.tabTex ?? "",
-    videos: videos.map((v) => ({ key: v.id, id: v.id, kind: v.kind, title: v.title, tabTex: v.tabTex ?? "" })),
+    videos: videos.map((v) => ({
+      key: v.id,
+      id: v.id,
+      kind: v.kind,
+      title: v.title,
+      tabTex: v.tabTex ?? "",
+      coverTimeSeconds: v.coverTimeSeconds,
+    })),
   }
+  const initialMedia = Object.fromEntries(await Promise.all(videos.map(async (v) => [v.id, await videoInfoFromRow(v)] as const)))
 
   return (
     <>
       <h1 className="mt-4 font-secondary-display text-4xl sm:text-5xl">{version.title || "New Lesson"}</h1>
-      <LessonEditor lessonId={lesson.id} status={lesson.status} hasDraft={hasDraft} initial={initial} />
+      <LessonEditor
+        lessonId={lesson.id}
+        status={lesson.status}
+        hasDraft={hasDraft}
+        initial={initial}
+        videoConfigured={videoConfigured}
+        initialMedia={initialMedia}
+      />
     </>
   )
 }

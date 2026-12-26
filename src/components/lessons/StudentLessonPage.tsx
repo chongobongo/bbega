@@ -14,7 +14,7 @@ import { getAuthState } from "@/lib/auth/dal"
 import { LEVEL_LABELS, type SkillLevel } from "@/lib/auth/roles"
 import { formatLessonNumber, lessonSlug, parseLessonSlug } from "@/lib/lessons/numbering"
 import { getPublishedLesson, listStudentLessons } from "@/lib/lessons/service"
-import { video } from "@/lib/video"
+import { playableVideos } from "@/lib/lessons/media"
 import { CompleteButton } from "./CompleteButton"
 import { LessonContent } from "./LessonContent"
 
@@ -52,15 +52,7 @@ async function LessonLoader({ level, params }: Props) {
   const completed = list[index]?.completed ?? false
   const hrefOf = (l: { number: number; part: number }) => `/${level}/lessons/${lessonSlug(l.number, l.part)}`
 
-  const playable = await Promise.all(
-    videos.map(async (v) => ({
-      id: v.id,
-      kind: v.kind,
-      title: v.title,
-      tabTex: v.tabTex,
-      playbackUrl: v.providerAssetId ? await video.getPlaybackUrl(v.providerAssetId) : null,
-    })),
-  )
+  const playable = await playableVideos(videos)
 
   return (
     <>

@@ -2,20 +2,21 @@
 // src\components\lessons\LessonContent.tsx
 //
 // Used by the student lesson page and by the admin Preview, so Bill sees exactly what students see.
-// Video links come from the video adapter (src/lib/video); until a service is connected,
-// each video shows a placeholder.
+// Videos play through Mux with private, expiring links signed by the server (src/lib/video).
+// A video that isn't ready yet shows a placeholder.
 
 import type { ReactNode } from "react"
 import { Markdown } from "@/components/content/Markdown"
 import { TabViewer } from "@/components/media/TabViewer"
-import { VideoPlayer } from "@/components/media/VideoPlayer"
+import { MuxVideo } from "@/components/media/MuxVideo"
+import type { PlaybackTokens } from "@/lib/video/types"
 
 export type LessonContentVideo = {
   id: string
   kind: "main" | "extra"
   title: string
   tabTex: string | null
-  playbackUrl: string | null
+  playback: { playbackId: string; tokens: PlaybackTokens } | null
 }
 
 type LessonContentProps = {
@@ -29,8 +30,8 @@ type LessonContentProps = {
 }
 
 function VideoSlot({ video }: { video: LessonContentVideo }) {
-  if (video.playbackUrl) {
-    return <VideoPlayer src={video.playbackUrl} title={video.title || "Lesson video"} />
+  if (video.playback) {
+    return <MuxVideo playbackId={video.playback.playbackId} tokens={video.playback.tokens} title={video.title || "Lesson video"} />
   }
   return (
     <div className="flex aspect-video w-full items-center justify-center rounded-lg bg-stone-800 p-4 text-center text-stone-300">

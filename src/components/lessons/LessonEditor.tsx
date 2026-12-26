@@ -22,11 +22,20 @@ import { TabViewer } from "@/components/media/TabViewer"
 import { LEVEL_LABELS, LEVELS, type SkillLevel } from "@/lib/auth/roles"
 import { parseLessonNumber } from "@/lib/lessons/numbering"
 import type { LessonStatus } from "@/db/schema/enums"
+import type { VideoInfo } from "@/lib/video/types"
 import { StatusBadge } from "./StatusBadge"
+import { VideoSlotEditor } from "./VideoSlotEditor"
 
 const AUTOSAVE_DELAY_MS = 3000
 
-export type EditorVideo = { key: string; id?: string; kind: "main" | "extra"; title: string; tabTex: string }
+export type EditorVideo = {
+  key: string
+  id?: string
+  kind: "main" | "extra"
+  title: string
+  tabTex: string
+  coverTimeSeconds: number | null
+}
 
 export type EditorState = {
   level: SkillLevel
@@ -43,6 +52,8 @@ type LessonEditorProps = {
   status: LessonStatus
   hasDraft: boolean
   initial: EditorState
+  videoConfigured: boolean
+  initialMedia: Record<string, VideoInfo> // by video id
 }
 
 type SaveState = "saved" | "unsaved" | "saving" | "error"
@@ -59,9 +70,12 @@ const primaryButton =
 let keyCounter = 0
 const newKey = () => `new-${Date.now()}-${keyCounter++}`
 
-export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEditorProps) {
+export function LessonEditor({ lessonId, status, hasDraft, initial, videoConfigured, initialMedia }: LessonEditorProps) {
   const router = useRouter()
   const [state, setState] = useState<EditorState>(initial)
+  // Upload and processing status of each video, by editor key. Kept apart from the form,
+  // because it's saved by the upload itself, not by Save Draft.
+  const [media, setMedia] = useState<Record<string, VideoInfo>>(initialMedia)
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(initial))
   const [saveState, setSaveState] = useState<SaveState>("saved")
   const [savedAt, setSavedAt] = useState<string | null>(null)
@@ -74,7 +88,12 @@ export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEdit
   const savingRef = useRef(false)
   // Whether a draft exists on the server. Starts from the page, then follows saves and publishes.
   const [draftExists, setDraftExists] = useState(hasDraft)
-  useEffect(() => setDraftExists(hasDraft), [hasDraft])
+  const [lastHasDraft, setLastHasDraft] = useState(hasDraft)
+  if (hasDraft !== lastHasDraft) {
+    // The page reloaded with fresh data (e.g. after publishing): follow it
+    setLastHasDraft(hasDraft)
+    setDraftExists(hasDraft)
+  }
 
   const dirty = JSON.stringify(state) !== savedJson
   const parsedNumber = state.numberText.trim() ? parseLessonNumber(state.numberText) : null
@@ -84,12 +103,13 @@ export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEdit
 
   // ---------- Saving --------------------------------------------------------
 
-  const save = useCallback(async (): Promise<boolean> => {
-    if (savingRef.current) return false
+  // Returns each video's saved id by editor key, or null if the save didn't happen
+  const save = useCallback(async (): Promise<Map<string, string> | null> => {
+    if (savingRef.current) return null
     if (numberInvalid) {
       setSaveState("error")
       setMessage({ kind: "error", text: "Lesson numbers look like 5 or 5.10." })
-      return false
+      return null
     }
     savingRef.current = true
     setSaveState("saving")
@@ -102,14 +122,20 @@ export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEdit
       description: snapshot.description,
       notes: snapshot.notes,
       tabTex: snapshot.tabTex || null,
-      videos: snapshot.videos.map((v) => ({ id: v.id, kind: v.kind, title: v.title, tabTex: v.tabTex || null })),
+      videos: snapshot.videos.map((v) => ({
+        id: v.id,
+        kind: v.kind,
+        title: v.title,
+        tabTex: v.tabTex || null,
+        coverTimeSeconds: v.coverTimeSeconds,
+      })),
     })
     savingRef.current = false
 
     if (!result.ok) {
       setSaveState("error")
       setMessage({ kind: "error", text: result.error })
-      return false
+      return null
     }
 
     // The server returns videos in the order sent; remember their ids so the next save updates them
@@ -121,13 +147,27 @@ export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEdit
     setDraftExists(true)
     setSaveState("saved")
     setMessage(null)
-    return true
+    return new Map([...idsByKey].filter((entry): entry is [string, string] => !!entry[1]))
   }, [lessonId, numberInvalid, parsedNumber, state])
+
+  // Before an upload: make sure this video slot exists in the saved draft and return its id
+  const ensureVideoSaved = async (key: string): Promise<string | null> => {
+    const video = state.videos.find((v) => v.key === key)
+    const needsSave = dirty || (status !== "draft" && !draftExists) || !video?.id
+    if (!needsSave) return video?.id ?? null
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const ids = await save()
+      if (ids) return ids.get(key) ?? null
+      await new Promise((resolve) => setTimeout(resolve, 800)) // another save was running
+    }
+    return null
+  }
+
+  const setMediaFor = useCallback((key: string) => (info: VideoInfo) => setMedia((m) => ({ ...m, [key]: info })), [])
 
   // Autosave a few seconds after the last change
   useEffect(() => {
     if (!dirty) return
-    setSaveState((s) => (s === "saving" ? s : "unsaved"))
     const timer = setTimeout(() => void save(), AUTOSAVE_DELAY_MS)
     return () => clearTimeout(timer)
   }, [dirty, save])
@@ -211,7 +251,8 @@ export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEdit
 
   const setVideo = (key: string, patch: Partial<EditorVideo>) =>
     update("videos", state.videos.map((v) => (v.key === key ? { ...v, ...patch } : v)))
-  const addExtraVideo = () => update("videos", [...state.videos, { key: newKey(), kind: "extra", title: "", tabTex: "" }])
+  const addExtraVideo = () =>
+    update("videos", [...state.videos, { key: newKey(), kind: "extra", title: "", tabTex: "", coverTimeSeconds: null }])
   const removeVideo = (key: string) => update("videos", state.videos.filter((v) => v.key !== key))
   const moveVideo = (key: string, direction: -1 | 1) => {
     const list = [...state.videos]
@@ -225,12 +266,13 @@ export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEdit
   const mainVideo = state.videos.find((v) => v.kind === "main")
   const extraVideos = state.videos.filter((v) => v.kind === "extra")
 
+  const shownState: SaveState = saveState === "saving" || saveState === "error" ? saveState : dirty ? "unsaved" : "saved"
   const saveLabel =
-    saveState === "saving"
+    shownState === "saving"
       ? "Saving…"
-      : saveState === "error"
+      : shownState === "error"
         ? "Not saved"
-        : saveState === "unsaved"
+        : shownState === "unsaved"
           ? "Unsaved changes"
           : savedAt
             ? `Saved ${new Date(savedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
@@ -251,12 +293,12 @@ export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEdit
       <div className="sticky top-16 z-40 flex flex-col gap-3 rounded-lg border border-stone-200 bg-white/95 p-4 shadow-sm backdrop-blur lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={status} hasDraft={status !== "draft" && (draftExists || dirty)} />
-          <span role="status" className={`text-sm ${saveState === "error" ? "text-red-700" : "text-stone-600"}`}>
+          <span role="status" className={`text-sm ${shownState === "error" ? "text-red-700" : "text-stone-600"}`}>
             {saveLabel}
           </span>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void save()} disabled={!dirty || saveState === "saving"} className={secondaryButton}>
+          <button type="button" onClick={() => void save()} disabled={!dirty || shownState === "saving"} className={secondaryButton}>
             Save Draft
           </button>
           <Link href={`/admin/lessons/${lessonId}/preview`} className={`${secondaryButton} flex items-center`}>
@@ -340,11 +382,19 @@ export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEdit
       {/* Main video and cover */}
       <section className={cardClass} aria-labelledby="main-video">
         <h2 id="main-video" className="text-xl font-semibold">Main Video</h2>
-        {mainVideo && <VideoPlaceholder />}
-        <p className="mt-3 text-sm text-stone-600">
-          Cover image: taken from a set time in the video once a video service is connected. Choosing your own cover image
-          comes next.
-        </p>
+        {mainVideo && (
+          <VideoSlotEditor
+            lessonId={lessonId}
+            title={state.title || "Main video"}
+            videoId={mainVideo.id}
+            info={media[mainVideo.key]}
+            coverTimeSeconds={mainVideo.coverTimeSeconds}
+            configured={videoConfigured}
+            ensureSaved={() => ensureVideoSaved(mainVideo.key)}
+            onInfo={setMediaFor(mainVideo.key)}
+            onCoverTime={(seconds) => setVideo(mainVideo.key, { coverTimeSeconds: seconds })}
+          />
+        )}
       </section>
 
       {/* Tablature */}
@@ -431,7 +481,17 @@ export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEdit
                   </button>
                 </div>
               </div>
-              <VideoPlaceholder />
+              <VideoSlotEditor
+                lessonId={lessonId}
+                title={video.title || "Extra video"}
+                videoId={video.id}
+                info={media[video.key]}
+                coverTimeSeconds={video.coverTimeSeconds}
+                configured={videoConfigured}
+                ensureSaved={() => ensureVideoSaved(video.key)}
+                onInfo={setMediaFor(video.key)}
+                onCoverTime={(seconds) => setVideo(video.key, { coverTimeSeconds: seconds })}
+              />
               <label className={`${labelClass} mt-3`}>
                 Tablature for this video <span className="font-normal text-stone-500">(optional, alphaTex)</span>
                 <textarea
@@ -468,20 +528,6 @@ export function LessonEditor({ lessonId, status, hasDraft, initial }: LessonEdit
           </button>
         </div>
       </dialog>
-    </div>
-  )
-}
-
-// Until a video service is connected, uploads and recording aren't available yet
-function VideoPlaceholder() {
-  return (
-    <div className="mt-3 flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-stone-300 bg-stone-50 p-6 text-center">
-      <p className="text-stone-600">No video yet</p>
-      <div className="flex gap-2">
-        <button type="button" disabled className={secondaryButton}>Upload</button>
-        <button type="button" disabled className={secondaryButton}>Record</button>
-      </div>
-      <p className="text-sm text-stone-500">Uploading and recording turn on once a video service is connected.</p>
     </div>
   )
 }

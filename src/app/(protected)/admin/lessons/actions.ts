@@ -13,6 +13,7 @@ import { requireRole } from "@/lib/auth/dal"
 import { LEVELS } from "@/lib/auth/roles"
 import * as lessons from "@/lib/lessons/service"
 import type { DraftInput, PublishResult } from "@/lib/lessons/service"
+import { cleanUpAssets } from "@/lib/video/server-helpers"
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -32,6 +33,9 @@ function validDraft(input: DraftInput): string | null {
   if (input.number !== null && (!Number.isInteger(input.number) || input.number < 1)) return "Lesson numbers start at 1."
   if (!Number.isInteger(input.part) || input.part < 0) return "That lesson number isn't valid."
   if (input.title.length > 200) return "The title is too long."
+  for (const v of input.videos) {
+    if (v.coverTimeSeconds !== null && (!Number.isInteger(v.coverTimeSeconds) || v.coverTimeSeconds < 0)) return "Cover times must be whole seconds."
+  }
   return null
 }
 
@@ -48,6 +52,7 @@ export async function saveDraftAction(
   if (invalid) return { ok: false, error: invalid }
   try {
     const result = await asAdmin((tx) => lessons.saveDraft(tx, lessonId, input))
+    await cleanUpAssets(result.orphanAssetIds)
     return { ok: true, ...result }
   } catch (error) {
     return failure(error)
@@ -57,7 +62,10 @@ export async function saveDraftAction(
 export async function publishAction(lessonId: string, replace: boolean): Promise<ActionResult<{ result: PublishResult }>> {
   try {
     const result = await asAdmin((tx, actorId) => lessons.publishLesson(tx, actorId, lessonId, replace))
-    if (result.status === "published") refresh()
+    if (result.status === "published") {
+      await cleanUpAssets(result.orphanAssetIds)
+      refresh()
+    }
     return { ok: true, result }
   } catch (error) {
     return failure(error)
@@ -86,7 +94,8 @@ export async function republishAction(lessonId: string): Promise<ActionResult> {
 
 export async function discardDraftAction(lessonId: string): Promise<ActionResult> {
   try {
-    await asAdmin((tx, actorId) => lessons.discardDraft(tx, actorId, lessonId))
+    const { orphanAssetIds } = await asAdmin((tx, actorId) => lessons.discardDraft(tx, actorId, lessonId))
+    await cleanUpAssets(orphanAssetIds)
     refresh()
     return { ok: true }
   } catch (error) {
@@ -106,7 +115,8 @@ export async function restoreAction(lessonId: string): Promise<ActionResult> {
 
 export async function deleteAction(lessonId: string): Promise<ActionResult> {
   try {
-    await asAdmin((tx, actorId) => lessons.deleteLesson(tx, actorId, lessonId))
+    const { orphanAssetIds } = await asAdmin((tx, actorId) => lessons.deleteLesson(tx, actorId, lessonId))
+    await cleanUpAssets(orphanAssetIds)
     refresh()
     return { ok: true }
   } catch (error) {
