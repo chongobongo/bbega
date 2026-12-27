@@ -41,12 +41,15 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Media should never push the page wider than the screen */
-img,
-video,
-iframe {
-  max-width: 100%;
-  height: auto;
+/* Media should never push the page wider than the screen.
+   In the base layer, so a Tailwind class on an image (like max-w-none) can still override it. */
+@layer base {
+  img,
+  video,
+  iframe {
+    max-width: 100%;
+    height: auto;
+  }
 }
 
 /* ---------- alphaTab (TabViewer) playback cursor and highlights ---------- */

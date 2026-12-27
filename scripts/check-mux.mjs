@@ -96,7 +96,16 @@ if (process.env.DATABASE_URL) {
       const token = await mux.jwt.signPlaybackId(row.playback_id, { expiration: "10m", type: "video" })
       const response = await fetch(`https://stream.mux.com/${row.playback_id}.m3u8?token=${token}`)
       const label = `${row.level ?? "no level"} ${row.number ?? "?"}${row.part ? "." + row.part : ""} "${row.title || "untitled"}" (${row.kind} video, ${row.is_draft ? "draft" : row.is_published ? "published" : "older version"}, lesson ${row.lesson_status})`
-      console.log(`${response.ok ? "  ✓" : "  ✗"} ${label}${response.ok ? "" : ` → Mux ${response.status}. Not in this Mux environment: upload or record it again.`}`)
+      if (!response.ok) {
+        console.log(`  ✗ ${label} → Mux ${response.status}. Not in this Mux environment: upload or record it again.`)
+        continue
+      }
+      // Which formats Mux streams it in: avc1 = H.264 (plays everywhere), hvc1/hev1 = HEVC (many browsers can't)
+      const playlist = await response.text()
+      const codecs = [...new Set([...playlist.matchAll(/CODECS="([^"]+)"/g)].map((m) => m[1]))]
+      const sizes = [...new Set([...playlist.matchAll(/RESOLUTION=(\d+x\d+)/g)].map((m) => m[1]))]
+      const hevc = codecs.some((c) => /hvc1|hev1/.test(c))
+      console.log(`  ✓ ${label}\n      formats: ${codecs.join(" | ") || "?"}; sizes: ${sizes.join(", ") || "?"}${hevc ? "\n      ⚠ HEVC: browsers without HEVC support show a media error for this one" : ""}`)
     }
   } catch (error) {
     console.log(`(Couldn't check the database videos: ${error.message})`)
