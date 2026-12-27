@@ -30,6 +30,17 @@ async function adminClaims() {
 function failure(error: unknown): { ok: false; error: string } {
   if (error instanceof lessons.LessonError) return { ok: false, error: error.message }
   console.error("[video]", error)
+  // Say what kind of problem it was (never the keys themselves), so it can be fixed without digging through logs
+  const status = typeof error === "object" && error && "status" in error ? Number(error.status) : undefined
+  if (status === 401) return { ok: false, error: "Mux refused the access token. Check MUX_TOKEN_ID and MUX_TOKEN_SECRET are a matching pair." }
+  if (status === 403) return { ok: false, error: "The Mux access token doesn't have permission for this. Give it Mux Video read and write." }
+  if (status === 404) return { ok: false, error: "Mux couldn't find this video. It may be in a different Mux environment." }
+  if (error instanceof Error && /private key|signing key|PEM|asn1|decoder/i.test(error.message)) {
+    return { ok: false, error: "The Mux signing key couldn't be read. Check MUX_SIGNING_KEY_ID and MUX_SIGNING_PRIVATE_KEY." }
+  }
+  if (error instanceof Error && /connect|fetch failed|network|timed? ?out/i.test(error.message)) {
+    return { ok: false, error: "The server couldn't reach Mux. Please try again in a moment." }
+  }
   return { ok: false, error: "Something went wrong talking to Mux. Please try again." }
 }
 

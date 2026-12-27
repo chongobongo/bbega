@@ -76,3 +76,31 @@ if (ready) {
     console.log(`✗ Playback test for ${ready.id}: Mux answered ${response.status}\n  ${text}`)
   }
 }
+
+// 3. Every video the site's database says is ready: does each one play with these keys?
+// A video uploaded while the site used other Mux keys (another environment) shows ✗ here.
+if (process.env.DATABASE_URL) {
+  const { default: postgres } = await import("postgres")
+  const sql = postgres(process.env.DATABASE_URL, { prepare: false, max: 1 })
+  try {
+    const rows = await sql`
+      select v.id, v.kind, v.playback_id, l.level, l.number, l.part, lv.title, l.status as lesson_status,
+        (l.published_version_id = lv.id) as is_published, (l.draft_version_id = lv.id) as is_draft
+      from lesson_videos v
+      join lesson_versions lv on lv.id = v.version_id
+      join lessons l on l.id = lv.lesson_id
+      where v.status = 'ready' and v.playback_id is not null
+      order by l.level, l.number, l.part`
+    console.log(`\nVideos the database lists as ready: ${rows.length}`)
+    for (const row of rows) {
+      const token = await mux.jwt.signPlaybackId(row.playback_id, { expiration: "10m", type: "video" })
+      const response = await fetch(`https://stream.mux.com/${row.playback_id}.m3u8?token=${token}`)
+      const label = `${row.level ?? "no level"} ${row.number ?? "?"}${row.part ? "." + row.part : ""} "${row.title || "untitled"}" (${row.kind} video, ${row.is_draft ? "draft" : row.is_published ? "published" : "older version"}, lesson ${row.lesson_status})`
+      console.log(`${response.ok ? "  ✓" : "  ✗"} ${label}${response.ok ? "" : ` → Mux ${response.status}. Not in this Mux environment: upload or record it again.`}`)
+    }
+  } catch (error) {
+    console.log(`(Couldn't check the database videos: ${error.message})`)
+  } finally {
+    await sql.end()
+  }
+}
