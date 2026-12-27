@@ -45,7 +45,12 @@ function failure(error: unknown): { ok: false; error: string } {
 }
 
 // Step 1 of an upload: a one-time Mux address for this video slot
-export async function startVideoUploadAction(lessonId: string, videoId: string): Promise<Result<{ url: string }>> {
+// source says whether the video came from the dashboard recorder or a file upload (shown in the Data tab)
+export async function startVideoUploadAction(
+  lessonId: string,
+  videoId: string,
+  source: lessons.VideoSource = "upload",
+): Promise<Result<{ url: string }>> {
   if (!videoConfigured) return { ok: false, error: "Mux isn't set up yet. Add the MUX_ keys to .env.local." }
   try {
     const claims = await adminClaims()
@@ -55,7 +60,7 @@ export async function startVideoUploadAction(lessonId: string, videoId: string):
     const origin = h.get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
     const upload = await createDirectUpload(origin, videoId)
 
-    const { orphanAssetIds } = await withRls(claims, (tx) => lessons.recordUploadStarted(tx, videoId, VIDEO_PROVIDER, upload.uploadId))
+    const { orphanAssetIds } = await withRls(claims, (tx) => lessons.recordUploadStarted(tx, videoId, VIDEO_PROVIDER, upload.uploadId, source === "recording" ? "recording" : "upload"))
     await cleanUpAssets(orphanAssetIds)
     return { ok: true, url: upload.url }
   } catch (error) {

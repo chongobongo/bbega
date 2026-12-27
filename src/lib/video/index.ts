@@ -96,6 +96,55 @@ export async function getAssetState(assetId: string): Promise<VideoState> {
   return assetState(await mux().video.assets.retrieve(assetId))
 }
 
+// ---------- Library (the Data tab's Media list) -------------------------------------
+
+export type LibraryAsset = {
+  id: string
+  status: "ready" | "preparing" | "errored"
+  error: string | null
+  createdAt: Date
+  durationSeconds: number | null
+  aspectRatio: string | null
+  width: number | null
+  height: number | null
+  playbackId: string | null
+  mp4: "ready" | "preparing" | "none" | "errored"
+}
+
+function libraryAsset(asset: Mux.Video.Asset): LibraryAsset {
+  const video = asset.tracks?.find((t) => t.type === "video")
+  const files = asset.static_renditions?.files ?? []
+  const mp4 = files.some((f) => f.status === "ready")
+    ? "ready"
+    : files.some((f) => f.status === "preparing")
+      ? "preparing"
+      : files.some((f) => f.status === "errored")
+        ? "errored"
+        : "none"
+  return {
+    id: asset.id,
+    status: asset.status,
+    error: asset.status === "errored" ? asset.errors?.messages?.join(" ") || "Mux couldn't process this video." : null,
+    createdAt: new Date(Number(asset.created_at) * 1000),
+    durationSeconds: asset.duration ? Math.round(asset.duration) : null,
+    aspectRatio: asset.aspect_ratio ?? null,
+    width: video?.max_width ?? null,
+    height: video?.max_height ?? null,
+    playbackId: asset.playback_ids?.find((p) => p.policy === "signed")?.id ?? null,
+    mp4,
+  }
+}
+
+// Every video stored in Mux, newest first (Mux hands them over 100 at a time)
+export async function listAllAssets(max = 5000): Promise<LibraryAsset[]> {
+  const out: LibraryAsset[] = []
+  for await (const asset of mux().video.assets.list({ limit: 100 })) {
+    out.push(libraryAsset(asset))
+    if (out.length >= max) break
+  }
+  return out
+}
+
 // Permanently removes a video from Mux. Ignores videos that are already gone.
 export async function deleteAsset(assetId: string) {
   try {

@@ -506,12 +506,21 @@ export async function getDraftVideo(tx: Transaction, lessonId: string, videoId: 
 
 // A new upload has started for this slot. Returns the slot's previous video if nothing
 // else uses it any more, so it can be deleted from the video service.
-export async function recordUploadStarted(tx: Transaction, videoId: string, provider: string, uploadId: string) {
+export type VideoSource = "recording" | "upload"
+
+export async function recordUploadStarted(
+  tx: Transaction,
+  videoId: string,
+  provider: string,
+  uploadId: string,
+  source: VideoSource = "upload",
+) {
   const [before] = await tx.select().from(lessonVideos).where(eq(lessonVideos.id, videoId)).limit(1)
   await tx
     .update(lessonVideos)
     .set({
       provider,
+      source,
       providerUploadId: uploadId,
       providerAssetId: null,
       playbackId: null,

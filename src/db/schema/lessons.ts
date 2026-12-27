@@ -132,6 +132,7 @@ export const lessonVideos = pgTable(
     durationSeconds: integer("duration_seconds"),
     aspectRatio: text("aspect_ratio"), // e.g. "16:9", read from the video
     coverTimeSeconds: integer("cover_time_seconds"), // which moment is the cover image
+    source: text("source"), // "recording" (made in the dashboard recorder) or "upload"; null for older videos
     ...timestamps,
   },
   (t) => [

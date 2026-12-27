@@ -31,6 +31,12 @@ export default function LessonMakerPage() {
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link
+              href="/admin/data/media"
+              className="flex h-12 items-center justify-center rounded-lg border border-stone-300 bg-white px-5 text-lg text-stone-800 hover:bg-stone-50"
+            >
+              Media Library
+            </Link>
+            <Link
               href="/admin/lessons/repository"
               className="flex h-12 items-center justify-center rounded-lg border border-stone-300 bg-white px-5 text-lg text-stone-800 hover:bg-stone-50"
             >

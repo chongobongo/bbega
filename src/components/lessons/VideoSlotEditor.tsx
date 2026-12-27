@@ -102,14 +102,14 @@ export function VideoSlotEditor({
     )
   }
 
-  const getUploadUrl = async () => {
+  const getUploadUrl = async (source: "recording" | "upload") => {
     setMessage(null)
     const id = await ensureSaved()
     if (!id) {
       setMessage("The lesson couldn't be saved. Check the lesson details, then try again.")
       throw new Error("Save the lesson first.")
     }
-    const result = await startVideoUploadAction(lessonId, id)
+    const result = await startVideoUploadAction(lessonId, id, source)
     if (!result.ok) {
       setMessage(result.error)
       throw new Error(result.error)
@@ -122,7 +122,7 @@ export function VideoSlotEditor({
   const uploadTake = async (file: File, onProgress: (percent: number) => void) => {
     let url: string
     try {
-      url = await getUploadUrl()
+      url = await getUploadUrl("recording")
     } catch {
       return false
     }
@@ -181,7 +181,7 @@ export function VideoSlotEditor({
             </div>
           )}
           <MuxUploader
-            endpoint={getUploadUrl}
+            endpoint={() => getUploadUrl("upload")}
             onUploadStart={() => setFileUploading(true)}
             onSuccess={() => {
               setFileUploading(false)

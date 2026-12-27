@@ -25,6 +25,12 @@ export const adminSections: AdminSection[] = [
     ready: true,
   },
   {
+    href: "/admin/data",
+    label: "Data",
+    description: "Key numbers, the database, every video in Mux, and health checks. Look only.",
+    ready: true,
+  },
+  {
     href: "/admin/live-streams",
     label: "Live Streams",
     description: "Schedule and manage instructors' live stream lessons.",
