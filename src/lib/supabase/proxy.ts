@@ -5,9 +5,10 @@ import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
 // Pages that need a signed-in user. Finer checks (role, level) happen on the pages themselves.
-const PROTECTED_PREFIXES = ["/account", "/beginner", "/intermediate", "/advanced", "/admin", "/instructor", "/moderator"]
+const PROTECTED_PREFIXES = ["/home", "/account", "/beginner", "/intermediate", "/advanced", "/admin", "/instructor", "/moderator"]
 
-// Pages a signed-in user doesn't need, so they're sent to their account instead
+// Pages a signed-in user doesn't need, so they're sent to their home page instead.
+// "/" is the cover page for signed-out visitors; /home sends each role to its own dashboard.
 const SIGNED_OUT_ONLY = ["/sign-in", "/sign-up"]
 
 const startsWithAny = (path: string, prefixes: string[]) =>
@@ -48,9 +49,9 @@ export async function updateSession(request: NextRequest) {
     return redirectKeepingCookies(url, response)
   }
 
-  if (signedIn && startsWithAny(path, SIGNED_OUT_ONLY)) {
+  if (signedIn && (path === "/" || startsWithAny(path, SIGNED_OUT_ONLY))) {
     const url = request.nextUrl.clone()
-    url.pathname = "/account"
+    url.pathname = "/home"
     url.search = ""
     return redirectKeepingCookies(url, response)
   }

@@ -5,9 +5,15 @@
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { navLinks } from "./nav-links"
+import type { NavLink } from "./nav-links"
 
-export function MobileNav() {
+type MobileNavProps = {
+  links: NavLink[]
+  signedIn: boolean
+  signOutAction: () => Promise<void>
+}
+
+export function MobileNav({ links, signedIn, signOutAction }: MobileNavProps) {
   const [open, setOpen] = useState(false)
 
   // Close the menu with the Escape key
@@ -46,7 +52,7 @@ export function MobileNav() {
           className="absolute inset-x-0 top-full border-b border-stone-200 bg-white shadow-md"
         >
           <ul className="flex flex-col px-4 py-2">
-            {navLinks.map((link) => (
+            {links.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}
@@ -57,6 +63,18 @@ export function MobileNav() {
                 </Link>
               </li>
             ))}
+            {signedIn && (
+              <li>
+                <form action={signOutAction}>
+                  <button
+                    type="submit"
+                    className="block w-full cursor-pointer rounded-lg px-3 py-3 text-left text-lg text-stone-800 hover:bg-stone-100"
+                  >
+                    Sign Out
+                  </button>
+                </form>
+              </li>
+            )}
           </ul>
         </nav>
       )}

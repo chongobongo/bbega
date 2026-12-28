@@ -57,6 +57,13 @@
       "when": 1798412114300,
       "tag": "0007_admin_member_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798415538718,
+      "tag": "0008_staff_student_activity",
+      "breakpoints": true
     }
   ]
 }

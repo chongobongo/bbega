@@ -10,6 +10,7 @@ import { Suspense } from "react"
 import { adminSections } from "@/components/admin/admin-sections"
 import { StatCard } from "@/components/data/StatCard"
 import { Container } from "@/components/layout/Container"
+import { ViewAsLinks } from "@/components/layout/ViewAsLinks"
 import { withRls } from "@/db"
 import { getSessionClaims } from "@/lib/auth/dal"
 import { formatCount } from "@/lib/data/format"
@@ -25,6 +26,15 @@ export default function AdminOverviewPage() {
       <Container>
         <h1 className="font-secondary-display text-4xl sm:text-5xl lg:text-6xl">Admin Dashboard</h1>
         <p className="mt-3 max-w-2xl text-lg text-stone-700">Everything for running the academy, one tab at a time.</p>
+
+        <div className="mt-6">
+          <ViewAsLinks
+            dashboards={[
+              { href: "/instructor", label: "Instructor" },
+              { href: "/moderator", label: "Moderator" },
+            ]}
+          />
+        </div>
 
         <Suspense fallback={<div className="mt-8 h-28" aria-hidden="true" />}>
           <AtAGlance />

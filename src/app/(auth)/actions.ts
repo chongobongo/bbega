@@ -14,7 +14,7 @@ const MIN_PASSWORD_LENGTH = 8
 // Only allow redirects to pages on this site (blocks "//evil.com" style tricks)
 function safeNext(value: FormDataEntryValue | null) {
   const path = typeof value === "string" ? value : ""
-  return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\") ? path : "/account"
+  return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\") ? path : "/home"
 }
 
 function friendlyError(code: string | undefined, fallback: string) {

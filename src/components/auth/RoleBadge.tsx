@@ -24,8 +24,8 @@ const DESTINATION_NAMES: Record<AppRole, string> = {
   admin: "the admin dashboard",
   instructor: "the instructor dashboard",
   moderator: "the moderator dashboard",
-  member: "your lessons",
-  trial: "the tour",
+  member: "your dashboard",
+  trial: "your dashboard",
 }
 
 export async function RoleBadge() {

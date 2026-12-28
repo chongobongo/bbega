@@ -12,7 +12,7 @@ import { inputClass, labelClass, primaryButtonClass } from "./form-styles"
 export function SignInForm() {
   const [state, formAction, pending] = useActionState(signIn, undefined)
   // Where to go after signing in, e.g. /sign-in?next=/intermediate
-  const next = useSearchParams().get("next") ?? "/account"
+  const next = useSearchParams().get("next") ?? "/home"
 
   return (
     <form action={formAction} className="flex w-full flex-col gap-4">

@@ -53,8 +53,9 @@ export function canAccessLevel(user: AccessInfo, required: SkillLevel) {
   )
 }
 
-// Where each role's "home" is - used by the role badge in the header
-export function roleHomeHref(user: AccessInfo): string {
+// Where each role's "home" is: the logo, the Home link, the role badge and /home all go here.
+// Signed-out visitors' home is the cover page at "/".
+export function roleHomeHref(user: Pick<AccessInfo, "role">): string {
   switch (user.role) {
     case "admin":
       return "/admin"
@@ -63,9 +64,7 @@ export function roleHomeHref(user: AccessInfo): string {
     case "moderator":
       return "/moderator"
     case "member":
-      // Straight to their lessons when they're placed and active, otherwise their account
-      return user.level && user.membershipStatus === "active" ? `/${user.level}` : "/account"
     case "trial":
-      return "/tour"
+      return "/account" // the student's personal dashboard
   }
 }

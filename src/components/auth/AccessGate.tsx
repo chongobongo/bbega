@@ -49,10 +49,10 @@ function AccessDenied({ reason }: { reason: string }) {
         <p className="max-w-md text-lg text-pretty text-stone-700">{reason}</p>
         <div className="mt-2 flex w-full max-w-xs flex-col gap-3 sm:max-w-md sm:flex-row sm:justify-center">
           <Link
-            href="/account"
+            href="/home"
             className="flex h-12 w-full sm:w-auto sm:flex-1 items-center justify-center rounded-lg bg-blue-600 px-6 text-lg text-white transition-colors hover:bg-blue-700"
           >
-            My Account
+            My Dashboard
           </Link>
           <Link
             href="/tour"
