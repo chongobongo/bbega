@@ -8,8 +8,8 @@
 import "server-only"
 import { sql } from "drizzle-orm"
 import type { Transaction } from "@/db"
-import type { AppRole, SkillLevel } from "@/db/schema"
-import { LEVELS, ROLES } from "@/lib/auth/roles"
+import type { AppRole, SkillLevel, StudentType } from "@/db/schema"
+import { LEVELS, ROLES, STUDENT_TYPES } from "@/lib/auth/roles"
 
 type LessonCount = { id: string; label: string; count: number }
 
@@ -28,6 +28,7 @@ export type Overview = {
   members: {
     total: number
     byRole: Record<AppRole, number>
+    byStudentType: Record<StudentType, number>
     byLevel: Record<SkillLevel | "none", number>
     activeMemberships: number
     newThisWeek: number
@@ -83,7 +84,7 @@ export async function getOverview(tx: Transaction): Promise<Overview> {
       count(*) filter (where p.created_at >= now() - interval '7 days') as new_week,
       count(*) filter (where p.created_at >= date_trunc('month', now())) as new_month,
       count(*) filter (where a.last_sign_in_at >= now() - interval '7 days') as signed_in_week,
-      count(*) filter (where p.role in ('member', 'trial')
+      count(*) filter (where p.role in ('student', 'free_member')
         and coalesce(a.last_sign_in_at, p.created_at) < now() - interval '30 days') as inactive_30,
       count(*) filter (where a.email_confirmed_at is null) as unconfirmed
     from public.profiles p
@@ -91,9 +92,13 @@ export async function getOverview(tx: Transaction): Promise<Overview> {
   const roleRows = await tx.execute<{ role: AppRole; count: number }>(
     sql`select role, count(*)::int as count from public.profiles group by 1`,
   )
+  const typeRows = await tx.execute<{ type: StudentType; count: number }>(
+    sql`select student_type as type, count(*)::int as count from public.profiles
+        where role = 'student' and student_type is not null group by 1`,
+  )
   const levelRows = await tx.execute<{ level: string; count: number }>(
     sql`select coalesce(level::text, 'none') as level, count(*)::int as count from public.profiles
-        where role in ('member', 'trial') group by 1`,
+        where role in ('student', 'free_member') group by 1`,
   )
 
   // ---------- Learning ----------
@@ -120,7 +125,7 @@ export async function getOverview(tx: Transaction): Promise<Overview> {
         where lp.student_id = p.id and l.status = 'published' and l.level = p.level) >= t.lessons)::int as finished
     from public.profiles p
     left join totals t on t.level = p.level
-    where p.role in ('member', 'trial') and p.level is not null
+    where p.role in ('student', 'free_member') and p.level is not null
     group by p.level`)
 
   const byLevel = LEVELS.map((level) => {
@@ -146,6 +151,9 @@ export async function getOverview(tx: Transaction): Promise<Overview> {
     members: {
       total: n(members.total),
       byRole: Object.fromEntries(ROLES.map((role) => [role, n(roleRows.find((r) => r.role === role)?.count)])) as Record<AppRole, number>,
+      byStudentType: Object.fromEntries(
+        STUDENT_TYPES.map((type) => [type, n(typeRows.find((r) => r.type === type)?.count)]),
+      ) as Record<StudentType, number>,
       byLevel: Object.fromEntries(
         [...LEVELS, "none"].map((level) => [level, n(levelRows.find((r) => r.level === level)?.count)]),
       ) as Record<SkillLevel | "none", number>,

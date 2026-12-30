@@ -1,7 +1,7 @@
 // Instructor Dashboard - what needs the instructor's attention, starting with My Students
 // src\app\(protected)\instructor\page.tsx
 //
-// Instructors and admins (see layout.tsx). Exams, messages, live streams and bookings join this
+// Instructors and admins (see layout.tsx). Filmed lessons, messages, live streams and bookings join this
 // page as those features are built.
 
 import type { Metadata } from "next"
@@ -12,7 +12,7 @@ import { Container } from "@/components/layout/Container"
 import { ViewAsLinks } from "@/components/layout/ViewAsLinks"
 import { withRls } from "@/db"
 import { getSessionClaims } from "@/lib/auth/dal"
-import { LEVEL_LABELS, LEVELS, MEMBERSHIP_LABELS, ROLE_LABELS } from "@/lib/auth/roles"
+import { accountLabel, LEVEL_LABELS, LEVELS, MEMBERSHIP_LABELS } from "@/lib/auth/roles"
 import { formatDateTime } from "@/lib/data/format"
 import { listStudents, type StudentRow } from "@/lib/staff/students"
 
@@ -39,10 +39,10 @@ export default function InstructorDashboardPage({ searchParams }: PageProps<"/in
             Coming to this dashboard
           </h2>
           <ul className="mt-3 list-disc space-y-1 pl-6 text-stone-700">
-            <li>Level exams waiting to be graded, and promotions or bypasses with a reason</li>
+            <li>Filmed in-person lessons waiting for review</li>
             <li>Unanswered messages from students</li>
             <li>Your upcoming live streams</li>
-            <li>One-on-one bookings</li>
+            <li>In-person lesson schedule</li>
           </ul>
         </section>
       </Container>
@@ -88,7 +88,7 @@ async function MyStudents({ searchParams }: { searchParams: Promise<Record<strin
         My Students
       </h2>
       <p className="mt-2 text-stone-700">
-        {students.length} students · {students.filter(ready).length} ready for their level exam ·{" "}
+        {students.length} students · {students.filter(ready).length} finished their recommended level ·{" "}
         {students.filter(inactive).length} inactive for 30+ days
       </p>
 
@@ -98,7 +98,7 @@ async function MyStudents({ searchParams }: { searchParams: Promise<Record<strin
           <input type="search" name="q" defaultValue={one("q")} className={`${field} sm:w-56`} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">Level</span>
+          <span className="font-medium">Recommended level</span>
           <select name="level" defaultValue={level ?? ""} className={field}>
             <option value="">All levels</option>
             {LEVELS.map((l) => (
@@ -112,7 +112,7 @@ async function MyStudents({ searchParams }: { searchParams: Promise<Record<strin
           <span className="font-medium">Show</span>
           <select name="show" defaultValue={show} className={field}>
             <option value="all">Everyone</option>
-            <option value="ready">Ready for the level exam</option>
+            <option value="ready">Finished their recommended level</option>
             <option value="inactive">Inactive 30+ days</option>
           </select>
         </label>
@@ -135,8 +135,9 @@ async function MyStudents({ searchParams }: { searchParams: Promise<Record<strin
             <thead className="bg-stone-50 text-sm text-stone-600">
               <tr>
                 <th scope="col" className="px-4 py-2 font-medium">Student</th>
-                <th scope="col" className="px-4 py-2 font-medium">Level</th>
-                <th scope="col" className="px-4 py-2 font-medium">Progress at their level</th>
+                <th scope="col" className="px-4 py-2 font-medium">Type</th>
+                <th scope="col" className="px-4 py-2 font-medium whitespace-nowrap">Recommended level</th>
+                <th scope="col" className="px-4 py-2 font-medium">Progress at that level</th>
                 <th scope="col" className="px-4 py-2 font-medium">Membership</th>
                 <th scope="col" className="px-4 py-2 font-medium whitespace-nowrap">Last sign-in</th>
               </tr>
@@ -149,9 +150,9 @@ async function MyStudents({ searchParams }: { searchParams: Promise<Record<strin
                     <td className="px-4 py-3">
                       <span className="block font-medium">{s.name || s.email}</span>
                       {s.name && <span className="block text-sm break-all text-stone-600">{s.email}</span>}
-                      {s.role === "trial" && <span className="text-sm text-stone-600">{ROLE_LABELS.trial}</span>}
                     </td>
-                    <td className="px-4 py-3">{s.level ? LEVEL_LABELS[s.level] : "Not placed"}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{accountLabel(s)}</td>
+                    <td className="px-4 py-3">{s.level ? LEVEL_LABELS[s.level] : "None yet"}</td>
                     <td className="min-w-48 px-4 py-3">
                       {s.level && s.total > 0 ? (
                         <>
@@ -161,7 +162,7 @@ async function MyStudents({ searchParams }: { searchParams: Promise<Record<strin
                           <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-stone-200" aria-hidden="true">
                             <div className="h-full rounded-full bg-green-600" style={{ width: `${percent}%` }} />
                           </div>
-                          {ready(s) && <span className="mt-1 block text-sm font-medium text-green-800">Ready for the level exam</span>}
+                          {ready(s) && <span className="mt-1 block text-sm font-medium text-green-800">Finished this level</span>}
                         </>
                       ) : (
                         <span className="text-sm text-stone-500">No lessons yet</span>

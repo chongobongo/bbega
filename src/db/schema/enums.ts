@@ -3,11 +3,16 @@
 
 import { pgEnum } from "drizzle-orm/pg-core"
 
-export const appRole = pgEnum("app_role", ["admin", "instructor", "moderator", "member", "trial"])
+// Accounts: staff (admin, instructor, moderator), paying students, and free members who
+// signed up but haven't joined yet. Renamed from "member" and "trial" in migration 0009.
+export const appRole = pgEnum("app_role", ["admin", "instructor", "moderator", "student", "free_member"])
+// A student learns online (video lessons) or in person (lessons with Bill, filmed for them)
+export const studentType = pgEnum("student_type", ["online", "in_person"])
 export const skillLevel = pgEnum("skill_level", ["beginner", "intermediate", "advanced"])
 export const membershipStatus = pgEnum("membership_status", ["none", "active", "expired", "cancelled"])
 
 export type AppRole = (typeof appRole.enumValues)[number]
+export type StudentType = (typeof studentType.enumValues)[number]
 export type SkillLevel = (typeof skillLevel.enumValues)[number]
 export type MembershipStatus = (typeof membershipStatus.enumValues)[number]
 

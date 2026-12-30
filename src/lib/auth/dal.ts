@@ -17,14 +17,15 @@ import { cache } from "react"
 import { withRls, type SessionClaims } from "@/db"
 import { profiles } from "@/db/schema"
 import { createClient } from "@/lib/supabase/server"
-import type { AppRole, MembershipStatus, SkillLevel } from "./roles"
+import type { AppRole, MembershipStatus, SkillLevel, StudentType } from "./roles"
 
 export type CurrentUser = {
   id: string
   email: string
   displayName: string | null
   role: AppRole
-  level: SkillLevel | null
+  studentType: StudentType | null
+  level: SkillLevel | null // the recommended level
   membershipStatus: MembershipStatus
 }
 
@@ -79,6 +80,7 @@ export const getAuthState = cache(async (): Promise<AuthState> => {
       email: profile.email,
       displayName: profile.displayName,
       role: profile.role,
+      studentType: profile.studentType,
       level: profile.level,
       membershipStatus: profile.membershipStatus,
     },

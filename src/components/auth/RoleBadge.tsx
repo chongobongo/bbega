@@ -10,22 +10,22 @@
 import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { getAuthState } from "@/lib/auth/dal"
-import { ROLE_LABELS, roleHomeHref, type AppRole } from "@/lib/auth/roles"
+import { accountLabel, roleHomeHref, type AppRole } from "@/lib/auth/roles"
 
 const ROLE_COLOURS: Record<AppRole, string> = {
   admin: "bg-stone-900 text-white hover:bg-stone-700",
   instructor: "bg-blue-600 text-white hover:bg-blue-700",
   moderator: "bg-amber-400 text-stone-900 hover:bg-amber-300",
-  member: "bg-green-600 text-white hover:bg-green-700",
-  trial: "bg-stone-200 text-stone-800 hover:bg-stone-300",
+  student: "bg-green-600 text-white hover:bg-green-700",
+  free_member: "bg-stone-200 text-stone-800 hover:bg-stone-300",
 }
 
 const DESTINATION_NAMES: Record<AppRole, string> = {
   admin: "the admin dashboard",
   instructor: "the instructor dashboard",
   moderator: "the moderator dashboard",
-  member: "your dashboard",
-  trial: "your dashboard",
+  student: "your dashboard",
+  free_member: "your dashboard",
 }
 
 export async function RoleBadge() {
@@ -39,14 +39,15 @@ export async function RoleBadge() {
   if (state.status !== "signed-in") return null
 
   const { role } = state.user
+  const label = accountLabel(state.user)
 
   return (
     <Link
       href={roleHomeHref(state.user)}
-      aria-label={`Signed in as ${ROLE_LABELS[role]}. Go to ${DESTINATION_NAMES[role]}`}
+      aria-label={`Signed in as ${label}. Go to ${DESTINATION_NAMES[role]}`}
       className="rounded-md focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 focus-visible:outline-none"
     >
-      <Badge className={`border-transparent shadow-none ${ROLE_COLOURS[role]}`}>{ROLE_LABELS[role]}</Badge>
+      <Badge className={`border-transparent shadow-none ${ROLE_COLOURS[role]}`}>{label}</Badge>
     </Link>
   )
 }

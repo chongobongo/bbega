@@ -2,10 +2,9 @@
 // src\lib\lessons\media.ts
 
 import "server-only"
-import type { Transaction } from "@/db"
 import type { LessonVideo } from "@/db/schema"
 import { coverImageUrl, signPlayback, videoConfigured } from "@/lib/video"
-import { mainVideosForLessons, type StudentLessonRow } from "./service"
+import type { StudentLessonRow } from "./service"
 
 // Videos for LessonContent, with playback links for the ones that are ready
 export async function playableVideos(videos: LessonVideo[]) {
@@ -23,20 +22,15 @@ export async function playableVideos(videos: LessonVideo[]) {
   )
 }
 
-export type LessonListItem = StudentLessonRow & { coverUrl: string | null; durationSeconds: number | null }
+export type LessonListItem = StudentLessonRow & { coverUrl: string | null }
 
-// Adds each lesson's cover image and length (from its main video) to a lesson list
-export async function withCovers(tx: Transaction, rows: StudentLessonRow[]): Promise<LessonListItem[]> {
-  const mains = await mainVideosForLessons(tx, rows.map((r) => r.id))
-  const byLesson = new Map(mains.map((m) => [m.lessonId, m]))
+// Adds each lesson's cover image (from its main video) to a lesson list. Locked lessons get
+// covers too: a cover is only a still picture, and it shows Free Members what joining opens.
+export async function withCovers(rows: StudentLessonRow[]): Promise<LessonListItem[]> {
   return Promise.all(
-    rows.map(async (row) => {
-      const main = byLesson.get(row.id)
-      return {
-        ...row,
-        durationSeconds: main?.durationSeconds ?? null,
-        coverUrl: videoConfigured && main?.playbackId ? await coverImageUrl(main.playbackId, main.coverTimeSeconds, 320) : null,
-      }
-    }),
+    rows.map(async (row) => ({
+      ...row,
+      coverUrl: videoConfigured && row.playbackId ? await coverImageUrl(row.playbackId, row.coverTimeSeconds, 320) : null,
+    })),
   )
 }

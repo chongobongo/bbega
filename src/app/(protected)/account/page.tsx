@@ -1,8 +1,10 @@
-// My Dashboard - the student's personal home page (members and trial members)
+// My Dashboard - the personal home page for students and Free Members
 // src\app\(protected)\account\page.tsx
 //
-// Welcome, where to carry on, progress at their level, and their Lesson List. Staff have their
-// own dashboards, so they're sent there; everyone's settings are at /account/settings.
+// Free Members: their free lessons (Lesson 1 of each level) and the invitation to become a student.
+// Students: where to carry on, progress across every level (their recommended level first),
+// and, for in-person students, places for their filmed lessons and lesson schedule.
+// Staff have their own dashboards, so they're sent there; everyone's settings are at /account/settings.
 
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -10,10 +12,11 @@ import { redirect } from "next/navigation"
 import { Suspense } from "react"
 import { GateLoading } from "@/components/auth/AccessGate"
 import { Container } from "@/components/layout/Container"
+import { BecomeStudent } from "@/components/lessons/BecomeStudent"
 import { StudentLessonList } from "@/components/lessons/StudentLessonList"
 import { withRls } from "@/db"
 import { getAuthState, requireUser } from "@/lib/auth/dal"
-import { canAccessLevel, isStaff, LEVEL_LABELS, LEVELS, MEMBERSHIP_LABELS, roleHomeHref, ROLE_LABELS } from "@/lib/auth/roles"
+import { accountLabel, hasFullAccess, isStaff, LEVEL_LABELS, LEVELS, MEMBERSHIP_LABELS, roleHomeHref, type SkillLevel } from "@/lib/auth/roles"
 import { withCovers } from "@/lib/lessons/media"
 import { formatLessonNumber, lessonSlug } from "@/lib/lessons/numbering"
 import { listStudentLessons } from "@/lib/lessons/service"
@@ -41,19 +44,20 @@ async function Dashboard() {
   if (isStaff(user.role)) redirect(roleHomeHref(user))
 
   const state = await getAuthState()
-  const openLevels = LEVELS.filter((level) => canAccessLevel(user, level))
   const lessons =
-    state.status === "signed-in" && openLevels.length
-      ? await withRls(state.claims, async (tx) => withCovers(tx, await listStudentLessons(tx, user.id)))
-      : []
+    state.status === "signed-in" ? await withCovers(await withRls(state.claims, (tx) => listStudentLessons(tx, user.id))) : []
 
-  // Progress at their own level, and the next lesson they haven't completed
-  const ownLevel = user.level && openLevels.includes(user.level) ? user.level : null
-  const atLevel = ownLevel ? lessons.filter((l) => l.level === ownLevel) : []
-  const done = atLevel.filter((l) => l.completed).length
-  const next = atLevel.find((l) => !l.completed) ?? null
-  const finished = atLevel.length > 0 && done === atLevel.length
-  const percent = atLevel.length ? Math.round((done / atLevel.length) * 100) : 0
+  const fullAccess = hasFullAccess(user)
+  const isStudent = user.role === "student"
+  const recommended = user.level
+  const inLevel = (level: SkillLevel) => lessons.filter((l) => l.level === level)
+  // Their recommended level first, then the rest in order
+  const levelOrder = recommended ? [recommended, ...LEVELS.filter((l) => l !== recommended)] : LEVELS
+  const focus = levelOrder.find((level) => inLevel(level).some((l) => !l.completed)) ?? recommended ?? "beginner"
+  const focusLessons = inLevel(focus)
+  const next = focusLessons.find((l) => !l.completed) ?? null
+  const upNext = next ? focusLessons.filter((l) => !l.completed).slice(0, 5) : []
+  const freeLessons = lessons.filter((l) => l.canOpen)
 
   return (
     <main className="flex-1 py-10 sm:py-16">
@@ -62,133 +66,167 @@ async function Dashboard() {
           {user.displayName ? `Welcome, ${user.displayName}` : "Welcome"}
         </h1>
         <p className="mt-3 text-lg text-stone-700">
-          {ROLE_LABELS[user.role]}
-          {user.level ? ` · ${LEVEL_LABELS[user.level]} level` : " · Not placed in a level yet"}
-          {` · Membership: ${MEMBERSHIP_LABELS[user.membershipStatus]}`}
+          {accountLabel(user)}
+          {recommended ? ` · Recommended level: ${LEVEL_LABELS[recommended]}` : " · No recommended level yet"}
+          {isStudent && ` · Membership: ${MEMBERSHIP_LABELS[user.membershipStatus]}`}
         </p>
 
-        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Where to carry on */}
-          <section aria-labelledby="continue" className={card}>
-            <h2 id="continue" className="text-xl font-semibold">
-              {next ? "Continue where you left off" : finished ? "Level complete" : "Getting started"}
-            </h2>
-            {next && ownLevel ? (
-              <>
-                <p className="mt-3 text-stone-700">
-                  Next up: <span className="font-medium text-stone-900">Lesson {formatLessonNumber(next.number, next.part)}</span>
-                  {next.title ? ` - ${next.title}` : ""}
-                </p>
-                <Link href={`/${ownLevel}/lessons/${lessonSlug(next.number, next.part)}`} className={`${primaryButton} mt-4 sm:w-fit`}>
-                  {done === 0 ? "Start Lesson" : "Continue"}
-                </Link>
-              </>
-            ) : finished && ownLevel ? (
-              <p className="mt-3 text-stone-700">
-                You&apos;ve completed every {LEVEL_LABELS[ownLevel]} lesson. You&apos;re ready for the level exam: your instructor
-                will set it up with you.
+        {!fullAccess && (
+          <>
+            {isStudent && (
+              <p role="status" className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-950">
+                Your membership is {MEMBERSHIP_LABELS[user.membershipStatus].toLowerCase()}, so only the free lessons are open.
+                Contact Bill to renew.
               </p>
-            ) : user.role === "trial" ? (
-              <>
-                <p className="mt-3 text-stone-700">
-                  Take the tour to see how lessons work, and the free placement test to find your level.
-                </p>
-                <Link href="/tour" className={`${primaryButton} mt-4 sm:w-fit`}>
-                  Take the Tour
-                </Link>
-              </>
-            ) : !user.level ? (
-              <p className="mt-3 text-stone-700">Bill will place you in a level soon. Your lessons will appear here.</p>
-            ) : user.membershipStatus !== "active" ? (
-              <p className="mt-3 text-stone-700">
-                Your membership is {MEMBERSHIP_LABELS[user.membershipStatus].toLowerCase()}, so your lessons are locked for now.
-              </p>
-            ) : (
-              <p className="mt-3 text-stone-700">There are no lessons at your level yet. New lessons will appear here.</p>
             )}
-          </section>
-
-          {/* Progress */}
-          <section aria-labelledby="progress" className={card}>
-            <h2 id="progress" className="text-xl font-semibold">
-              Your progress
-            </h2>
-            {ownLevel && atLevel.length > 0 ? (
-              <>
-                <p className="mt-3 text-stone-700">
-                  {done} of {atLevel.length} {LEVEL_LABELS[ownLevel]} lessons completed
-                </p>
-                <div
-                  className="mt-2 h-3 w-full overflow-hidden rounded-full bg-stone-200"
-                  role="progressbar"
-                  aria-label={`${LEVEL_LABELS[ownLevel]} progress`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={percent}
-                >
-                  <div className="h-full rounded-full bg-green-600" style={{ width: `${percent}%` }} />
-                </div>
-                {finished && <p className="mt-3 font-medium text-green-800">Ready for the level exam</p>}
-              </>
-            ) : (
-              <p className="mt-3 text-stone-700">Your progress will show here once you have lessons.</p>
-            )}
-            <ul className="mt-5 flex flex-col gap-2">
-              {LEVELS.map((level) => {
-                const open = openLevels.includes(level)
-                const inLevel = lessons.filter((l) => l.level === level)
-                return (
-                  <li key={level}>
-                    {open ? (
-                      <Link
-                        href={`/${level}`}
-                        className="flex h-11 items-center justify-between rounded-lg border border-blue-200 bg-blue-50 px-4 text-stone-900 transition-colors hover:bg-blue-100"
-                      >
-                        <span>{LEVEL_LABELS[level]}</span>
-                        <span className="text-sm text-blue-800">
-                          {inLevel.filter((l) => l.completed).length} of {inLevel.length} done
-                        </span>
-                      </Link>
-                    ) : (
-                      <div className="flex h-11 items-center justify-between rounded-lg border border-stone-200 bg-stone-50 px-4 text-stone-500">
-                        <span>{LEVEL_LABELS[level]}</span>
-                        <span className="text-sm">Locked</span>
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        </div>
-
-        {openLevels.length > 0 && (
-          <section aria-labelledby="my-lessons" className="mt-10">
-            <h2 id="my-lessons" className="font-secondary-display text-3xl sm:text-4xl">
-              My Lessons
-            </h2>
-            <p className="mt-2 text-stone-700">Open any lesson, in any order.</p>
-            <div className="mt-6 flex flex-col gap-8">
-              {openLevels.map((level) => (
-                <div key={level}>
-                  <h3 className="mb-3 text-xl font-semibold">{LEVEL_LABELS[level]}</h3>
-                  <StudentLessonList lessons={lessons.filter((l) => l.level === level)} />
-                </div>
-              ))}
-            </div>
-          </section>
+            {!isStudent && <BecomeStudent className="mt-8" />}
+            <section aria-labelledby="free-lessons" className="mt-10">
+              <h2 id="free-lessons" className="font-secondary-display text-3xl sm:text-4xl">
+                Your free lessons
+              </h2>
+              <p className="mt-2 text-stone-700">Lesson 1 of every level is yours to try.</p>
+              <div className="mt-6">
+                <StudentLessonList lessons={freeLessons} />
+              </div>
+            </section>
+            <section aria-labelledby="free-tools" className={`${card} mt-10`}>
+              <h2 id="free-tools" className="text-xl font-semibold">
+                Also free
+              </h2>
+              <ul className="mt-3 list-disc space-y-1 pl-6 text-stone-700">
+                <li>
+                  The guitar tuner (the Tune Up button on the{" "}
+                  <Link href="/tour/lesson-example" className="text-blue-700 underline hover:text-blue-800">
+                    lesson example
+                  </Link>
+                  )
+                </li>
+                <li>Public events and live streams</li>
+                <li>The placement test, to find your recommended level</li>
+              </ul>
+            </section>
+          </>
         )}
 
-        <section aria-labelledby="coming" className={`${card} mt-10`}>
-          <h2 id="coming" className="text-xl font-semibold">
-            Coming soon to your dashboard
-          </h2>
-          <ul className="mt-3 list-disc space-y-1 pl-6 text-stone-700">
-            <li>Upcoming live streams with your instructors</li>
-            <li>Messages from your instructor</li>
-            <li>Quiz points and prizes</li>
-          </ul>
-        </section>
+        {fullAccess && (
+          <>
+            <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <section aria-labelledby="continue" className={card}>
+                <h2 id="continue" className="text-xl font-semibold">
+                  {next ? (focusLessons.some((l) => l.completed) ? "Continue where you left off" : "Start here") : "All caught up"}
+                </h2>
+                {next ? (
+                  <>
+                    <p className="mt-3 text-stone-700">
+                      Next up in {LEVEL_LABELS[focus]}:{" "}
+                      <span className="font-medium text-stone-900">Lesson {formatLessonNumber(next.number, next.part)}</span>
+                      {next.title ? ` - ${next.title}` : ""}
+                    </p>
+                    <Link href={`/${focus}/lessons/${lessonSlug(next.number, next.part)}`} className={`${primaryButton} mt-4 sm:w-fit`}>
+                      {focusLessons.some((l) => l.completed) ? "Continue" : "Start Lesson"}
+                    </Link>
+                  </>
+                ) : (
+                  <p className="mt-3 text-stone-700">
+                    {lessons.length ? "You've completed every lesson so far. New lessons will appear here." : "Lessons are on their way."}
+                  </p>
+                )}
+              </section>
+
+              <section aria-labelledby="progress" className={card}>
+                <h2 id="progress" className="text-xl font-semibold">
+                  Your progress
+                </h2>
+                <ul className="mt-4 flex flex-col gap-4">
+                  {levelOrder.map((level) => {
+                    const all = inLevel(level)
+                    const done = all.filter((l) => l.completed).length
+                    const percent = all.length ? Math.round((done / all.length) * 100) : 0
+                    return (
+                      <li key={level}>
+                        <Link href={`/${level}`} className="group block">
+                          <span className="flex items-baseline justify-between gap-3">
+                            <span className="font-medium text-stone-900 group-hover:text-blue-700">
+                              {LEVEL_LABELS[level]}
+                              {level === recommended && (
+                                <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">
+                                  Recommended
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-sm text-stone-600">
+                              {done} of {all.length} done
+                            </span>
+                          </span>
+                          <span
+                            className="mt-1 block h-2.5 w-full overflow-hidden rounded-full bg-stone-200"
+                            role="progressbar"
+                            aria-label={`${LEVEL_LABELS[level]} progress`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={percent}
+                          >
+                            <span className="block h-full rounded-full bg-green-600" style={{ width: `${percent}%` }} />
+                          </span>
+                          {all.length > 0 && done === all.length && (
+                            <span className="mt-1 block text-sm font-medium text-green-800">Finished every {LEVEL_LABELS[level]} lesson</span>
+                          )}
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            </div>
+
+            {user.studentType === "in_person" && (
+              <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <section aria-labelledby="filmed" className={card}>
+                  <h2 id="filmed" className="text-xl font-semibold">
+                    My filmed lessons
+                  </h2>
+                  <p className="mt-3 text-stone-700">
+                    Every lesson with Bill is filmed. After he looks it over, the video appears here for you to practise with.
+                  </p>
+                </section>
+                <section aria-labelledby="schedule" className={card}>
+                  <h2 id="schedule" className="text-xl font-semibold">
+                    My lessons with Bill
+                  </h2>
+                  <p className="mt-3 text-stone-700">Your weekly lesson time and lessons left will show here once scheduling is ready.</p>
+                </section>
+              </div>
+            )}
+
+            {upNext.length > 0 && (
+              <section aria-labelledby="up-next" className="mt-10">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h2 id="up-next" className="font-secondary-display text-3xl sm:text-4xl">
+                    Up next in {LEVEL_LABELS[focus]}
+                  </h2>
+                  <Link href={`/${focus}`} className="text-blue-700 underline hover:text-blue-800">
+                    All {LEVEL_LABELS[focus]} lessons
+                  </Link>
+                </div>
+                <p className="mt-2 text-stone-700">Open any lesson, at any level, in any order.</p>
+                <div className="mt-6">
+                  <StudentLessonList lessons={upNext} />
+                </div>
+              </section>
+            )}
+
+            <section aria-labelledby="coming" className={`${card} mt-10`}>
+              <h2 id="coming" className="text-xl font-semibold">
+                Coming soon to your dashboard
+              </h2>
+              <ul className="mt-3 list-disc space-y-1 pl-6 text-stone-700">
+                <li>Upcoming live streams</li>
+                <li>Messages with Bill</li>
+                <li>Quiz points and prizes</li>
+              </ul>
+            </section>
+          </>
+        )}
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Link href="/account/settings" className={secondaryButton}>

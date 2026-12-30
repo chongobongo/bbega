@@ -35,6 +35,19 @@ function failure(error: unknown): { ok: false; error: string } {
   if (status === 401) return { ok: false, error: "Mux refused the access token. Check MUX_TOKEN_ID and MUX_TOKEN_SECRET are a matching pair." }
   if (status === 403) return { ok: false, error: "The Mux access token doesn't have permission for this. Give it Mux Video read and write." }
   if (status === 404) return { ok: false, error: "Mux couldn't find this video. It may be in a different Mux environment." }
+  // Mux explains other refusals itself (for example a plan limit, or a setting it won't accept): show its words.
+  // This page is admin-only, and Mux's messages never contain keys.
+  if (status && status >= 400 && status < 500) {
+    const body = (error as { error?: { messages?: unknown; error?: { messages?: unknown } } }).error
+    const messages = body?.messages ?? body?.error?.messages
+    const said = Array.isArray(messages) ? messages.filter((m) => typeof m === "string").join(" ") : ""
+    return { ok: false, error: `Mux said no (${status})${said ? `: ${said}` : "."}` }
+  }
+  // A database error has a five-character code (for example 42703 = a missing column: run npm run db:migrate)
+  const code = typeof error === "object" && error && "code" in error ? String((error as { code: unknown }).code) : ""
+  if (/^(?=.*\d)[0-9A-Z]{5}$/.test(code)) {
+    return { ok: false, error: `The database refused the change (code ${code}). Check that npm run db:migrate has been run.` }
+  }
   if (error instanceof Error && /private key|signing key|PEM|asn1|decoder/i.test(error.message)) {
     return { ok: false, error: "The Mux signing key couldn't be read. Check MUX_SIGNING_KEY_ID and MUX_SIGNING_PRIVATE_KEY." }
   }

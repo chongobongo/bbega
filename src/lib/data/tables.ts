@@ -16,7 +16,7 @@
 import "server-only"
 import { sql, type SQL } from "drizzle-orm"
 import type { Transaction } from "@/db"
-import { LEVEL_LABELS, LEVELS, MEMBERSHIP_LABELS, MEMBERSHIP_STATUSES, ROLE_LABELS, ROLES } from "@/lib/auth/roles"
+import { LEVEL_LABELS, LEVELS, MEMBERSHIP_LABELS, MEMBERSHIP_STATUSES, ROLE_LABELS, ROLES, STUDENT_TYPE_LABELS, STUDENT_TYPES } from "@/lib/auth/roles"
 import type { ColumnKind } from "./format"
 
 export type TableKey = "members" | "lessons" | "versions" | "videos" | "progress" | "history"
@@ -74,9 +74,10 @@ export const TABLES: TableDef[] = [
   {
     key: "members",
     label: "Members",
-    description: "Every account: role, level, membership, and when they last signed in.",
+    description: "Every account: account type, recommended level, membership, and when they last signed in.",
     from: sql`
       select p.id, coalesce(p.display_name, '') as name, p.email, p.role::text as role,
+        coalesce(p.student_type::text, 'none') as student_type,
         coalesce(p.level::text, 'none') as level, p.membership_status::text as membership,
         p.created_at as joined, a.last_sign_in_at as last_sign_in,
         (a.email_confirmed_at is not null) as email_confirmed,
@@ -87,8 +88,9 @@ export const TABLES: TableDef[] = [
     columns: [
       { key: "name", label: "Name" },
       { key: "email", label: "Email" },
-      { key: "role", label: "Role", kind: "role" },
-      { key: "level", label: "Level", kind: "level" },
+      { key: "role", label: "Account", kind: "role" },
+      { key: "student_type", label: "Student type", kind: "studentType" },
+      { key: "level", label: "Recommended level", kind: "level" },
       { key: "membership", label: "Membership", kind: "membership" },
       { key: "lessons_completed", label: "Lessons done", kind: "number" },
       { key: "last_sign_in", label: "Last sign-in", kind: "date" },
@@ -98,8 +100,9 @@ export const TABLES: TableDef[] = [
     ],
     search: ["name", "email"],
     filters: [
-      { key: "role", label: "Role", column: "role", options: options(ROLES, ROLE_LABELS) },
-      { key: "level", label: "Level", column: "level", options: levelOptions },
+      { key: "role", label: "Account", column: "role", options: options(ROLES, ROLE_LABELS) },
+      { key: "type", label: "Student type", column: "student_type", options: options(STUDENT_TYPES, STUDENT_TYPE_LABELS) },
+      { key: "level", label: "Recommended level", column: "level", options: levelOptions },
       { key: "membership", label: "Membership", column: "membership", options: options(MEMBERSHIP_STATUSES, MEMBERSHIP_LABELS) },
     ],
     refs: [],

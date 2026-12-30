@@ -4,12 +4,12 @@
 // Shared by the server and the browser. Times are shown in the academy's own time zone, so they
 // read the same for Bill whatever server the site runs on.
 
-import { LEVEL_LABELS, MEMBERSHIP_LABELS, ROLE_LABELS } from "@/lib/auth/roles"
+import { LEVEL_LABELS, MEMBERSHIP_LABELS, ROLE_LABELS, STUDENT_TYPE_LABELS } from "@/lib/auth/roles"
 import { formatDuration } from "@/lib/video/types"
 
 export const ACADEMY_TIME_ZONE = "America/Los_Angeles"
 
-export type ColumnKind = "text" | "number" | "date" | "duration" | "role" | "level" | "membership" | "status" | "yesno"
+export type ColumnKind = "text" | "number" | "date" | "duration" | "role" | "studentType" | "level" | "membership" | "status" | "yesno"
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: ACADEMY_TIME_ZONE,
@@ -81,6 +81,8 @@ export function formatValue(value: unknown, kind: ColumnKind = "text", csv = fal
       return String(value)
     case "role":
       return ROLE_LABELS[value as keyof typeof ROLE_LABELS] ?? String(value)
+    case "studentType":
+      return STUDENT_TYPE_LABELS[value as keyof typeof STUDENT_TYPE_LABELS] ?? "-"
     case "level":
       return LEVEL_LABELS[value as keyof typeof LEVEL_LABELS] ?? String(value)
     case "membership":

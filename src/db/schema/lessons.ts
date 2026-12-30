@@ -70,10 +70,11 @@ export const lessons = pgTable(
       .on(t.level, t.number, t.part)
       .where(sql`${t.status} in ('published', 'unpublished')`),
     pgPolicy("Admins manage lessons", { for: "all", to: authenticatedRole, using: adminOnly, withCheck: adminOnly }),
-    pgPolicy("Students read published lessons at their levels", {
+    // Everyone signed in sees the published list; the content is locked below (migration 0009)
+    pgPolicy("Signed-in users read published lessons", {
       for: "select",
       to: authenticatedRole,
-      using: sql`${t.status} = 'published' and public.can_access_level(${t.level})`,
+      using: sql`${t.status} = 'published'`,
     }),
   ],
 ).enableRLS()
@@ -100,11 +101,11 @@ export const lessonVersions = pgTable(
   (t) => [
     index("lesson_versions_lesson_idx").on(t.lessonId),
     pgPolicy("Admins manage lesson versions", { for: "all", to: authenticatedRole, using: adminOnly, withCheck: adminOnly }),
-    pgPolicy("Students read published versions", {
+    // The content: staff and active students open every lesson; anyone signed in opens Lesson 1
+    pgPolicy("Students read published versions they can open", {
       for: "select",
       to: authenticatedRole,
-      // The lessons rule above already limits which lessons a student can see
-      using: sql`exists (select 1 from public.lessons l where l.published_version_id = ${t.id})`,
+      using: sql`exists (select 1 from public.lessons l where l.published_version_id = ${t.id} and l.status = 'published' and public.can_open_lesson(l.number, l.part))`,
     }),
   ],
 ).enableRLS()
@@ -191,7 +192,7 @@ export const lessonProgress = pgTable(
     pgPolicy("Students record their own progress", {
       for: "insert",
       to: authenticatedRole,
-      withCheck: sql`${t.studentId} = ${authUid}`,
+      withCheck: sql`${t.studentId} = ${authUid} and exists (select 1 from public.lessons l where l.id = ${t.lessonId} and l.status = 'published' and public.can_open_lesson(l.number, l.part))`,
     }),
     pgPolicy("Students clear their own progress", {
       for: "delete",

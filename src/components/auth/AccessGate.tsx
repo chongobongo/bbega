@@ -3,39 +3,29 @@
 //
 // Server Component. Always place it inside <Suspense> (it reads the sign-in cookie).
 //   <AccessGate returnTo="/admin" roles={["admin"]}> ... </AccessGate>
-//   <AccessGate returnTo="/intermediate" level="intermediate"> ... </AccessGate>
+//   <AccessGate returnTo="/intermediate"> ... </AccessGate>   (anyone signed in)
 //
-// This decides what the page shows. Real lesson data must also be protected in the
-// database (row-level security with can_access_level), so it can never leak.
+// This decides what the page shows. Levels no longer lock anything: each lesson decides for
+// itself (Lesson 1 is free; the rest need an active student membership). The database
+// enforces that too (can_open_lesson, migration 0009), so lesson content can never leak.
 
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { Container } from "@/components/layout/Container"
 import { requireUser } from "@/lib/auth/dal"
-import { canAccessLevel, LEVEL_LABELS, type AppRole, type SkillLevel } from "@/lib/auth/roles"
+import type { AppRole } from "@/lib/auth/roles"
 
 type AccessGateProps = {
   returnTo: string
   roles?: AppRole[]
-  level?: SkillLevel
   children: ReactNode
 }
 
-export async function AccessGate({ returnTo, roles, level, children }: AccessGateProps) {
+export async function AccessGate({ returnTo, roles, children }: AccessGateProps) {
   const user = await requireUser(returnTo)
 
   if (roles && !roles.includes(user.role)) {
     return <AccessDenied reason="This area is for staff only." />
-  }
-
-  if (level && !canAccessLevel(user, level)) {
-    const reason =
-      user.role === "trial"
-        ? `${LEVEL_LABELS[level]} lessons are for members. Take the free placement test in the tour to find your level, then join.`
-        : user.membershipStatus !== "active"
-          ? "Your membership isn't active. Renew it to continue your lessons."
-          : `${LEVEL_LABELS[level]} lessons unlock when you pass the exam for the level before it.`
-    return <AccessDenied reason={reason} />
   }
 
   return children

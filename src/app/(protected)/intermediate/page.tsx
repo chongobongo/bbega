@@ -20,7 +20,7 @@ export default function IntermediatePage() {
     <main className="flex-1 py-10 sm:py-16">
       <Container>
         <h1 className="font-secondary-display text-4xl sm:text-5xl lg:text-6xl">Intermediate Lessons</h1>
-        <p className="mt-3 max-w-2xl text-lg text-stone-700">Pick any lesson, in any order. The level exam comes at the end.</p>
+        <p className="mt-3 max-w-2xl text-lg text-stone-700">Pick any lesson, in any order.</p>
         <div className="mt-8">
           <Suspense fallback={<GateLoading />}>
             <Lessons />
@@ -34,6 +34,6 @@ export default function IntermediatePage() {
 async function Lessons() {
   const state = await getAuthState()
   if (state.status !== "signed-in") return null
-  const lessons = await withRls(state.claims, async (tx) => withCovers(tx, await listStudentLessons(tx, state.user.id, "intermediate")))
+  const lessons = await withCovers(await withRls(state.claims, (tx) => listStudentLessons(tx, state.user.id, "intermediate")))
   return <StudentLessonList lessons={lessons} />
 }

@@ -23,8 +23,8 @@ export default function AdminPage() {
       <Container>
         <h1 className="font-secondary-display text-4xl sm:text-5xl lg:text-6xl">Manage Users</h1>
         <p className="mt-3 max-w-2xl text-lg text-stone-700">
-          Set each person&apos;s role, lesson level and membership. Members need an active membership and a level to open
-          lessons.
+          Set each person&apos;s account type, recommended level and membership. Students with an active membership open
+          every lesson; Free Members open Lesson 1 of each level.
         </p>
         <Suspense fallback={<GateLoading />}>
           <UserList />
@@ -56,7 +56,13 @@ async function UserList() {
             <p className="font-semibold break-all text-stone-900">{u.displayName || u.email}</p>
             {u.displayName && <p className="text-sm break-all text-stone-600">{u.email}</p>}
           </div>
-          <UserAccessForm userId={u.id} role={u.role} level={u.level} membershipStatus={u.membershipStatus} />
+          <UserAccessForm
+            userId={u.id}
+            role={u.role}
+            studentType={u.studentType}
+            level={u.level}
+            membershipStatus={u.membershipStatus}
+          />
         </li>
       ))}
     </ul>

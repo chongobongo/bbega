@@ -430,34 +430,47 @@ export type StudentLessonRow = {
   title: string
   description: string
   completed: boolean
+  canOpen: boolean // Lesson 1 of each level is free; the rest need an active student membership
+  playbackId: string | null // the main video, for the cover image only
+  coverTimeSeconds: number | null
+  durationSeconds: number | null
 }
 
-// Published lessons the signed-in student can open (the database's rules decide which)
+// Every published lesson, with whether this person can open it. Locked lessons are listed
+// too (title, description, cover), so Free Members can see what joining opens. Reads
+// public.lesson_catalog (migration 0009), which never returns notes, tab or playable links.
 export async function listStudentLessons(tx: Transaction, studentId: string, level?: SkillLevel): Promise<StudentLessonRow[]> {
-  const rows = await tx
-    .select({
-      id: lessons.id,
-      level: lessons.level,
-      number: lessons.number,
-      part: lessons.part,
-      title: lessonVersions.title,
-      description: lessonVersions.description,
-      completedAt: lessonProgress.completedAt,
-    })
-    .from(lessons)
-    .innerJoin(lessonVersions, eq(lessonVersions.id, lessons.publishedVersionId))
-    .leftJoin(lessonProgress, and(eq(lessonProgress.lessonId, lessons.id), eq(lessonProgress.studentId, studentId)))
-    .where(level ? and(eq(lessons.status, "published"), eq(lessons.level, level)) : eq(lessons.status, "published"))
-    .orderBy(asc(lessons.number), asc(lessons.part))
+  const rows = await tx.execute<{
+    id: string
+    level: SkillLevel
+    number: number
+    part: number | null
+    title: string
+    description: string
+    can_open: boolean
+    playback_id: string | null
+    cover_time_seconds: number | null
+    duration_seconds: number | null
+    completed: boolean
+  }>(sql`
+    select c.*, exists (
+      select 1 from public.lesson_progress lp where lp.lesson_id = c.id and lp.student_id = ${studentId}
+    ) as completed
+    from public.lesson_catalog(${level ?? null}::public.skill_level) c
+    order by c.level, c.number, c.part`)
 
   return rows.map((r) => ({
     id: r.id,
-    level: r.level as SkillLevel,
-    number: r.number as number,
+    level: r.level,
+    number: r.number,
     part: r.part ?? 0,
     title: r.title,
     description: r.description,
-    completed: r.completedAt !== null,
+    completed: r.completed,
+    canOpen: r.can_open,
+    playbackId: r.playback_id,
+    coverTimeSeconds: r.cover_time_seconds,
+    durationSeconds: r.duration_seconds,
   }))
 }
 

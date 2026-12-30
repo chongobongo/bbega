@@ -2,25 +2,32 @@
 // src\lib\auth\roles.ts
 //
 // Safe to use on the server and in the browser. The database enforces the same rules
-// (see can_access_level in src/db/migrations), so these checks are for showing the
+// (see can_open_lesson in src/db/migrations/0009), so these checks are for showing the
 // right pages and buttons; the database is what actually protects the data.
 
-import type { AppRole, MembershipStatus, SkillLevel } from "@/db/schema/enums"
+import type { AppRole, MembershipStatus, SkillLevel, StudentType } from "@/db/schema/enums"
 
-export type { AppRole, MembershipStatus, SkillLevel }
+export type { AppRole, MembershipStatus, SkillLevel, StudentType }
 
-export const ROLES: AppRole[] = ["admin", "instructor", "moderator", "member", "trial"]
+export const ROLES: AppRole[] = ["admin", "instructor", "moderator", "student", "free_member"]
+export const STUDENT_TYPES: StudentType[] = ["online", "in_person"]
 export const LEVELS: SkillLevel[] = ["beginner", "intermediate", "advanced"]
 export const MEMBERSHIP_STATUSES: MembershipStatus[] = ["none", "active", "expired", "cancelled"]
 
 export const STAFF_ROLES: AppRole[] = ["admin", "instructor", "moderator"]
+export const STUDENT_ROLES: AppRole[] = ["student", "free_member"]
 
 export const ROLE_LABELS: Record<AppRole, string> = {
   admin: "Admin",
   instructor: "Instructor",
   moderator: "Moderator",
-  member: "Member",
-  trial: "Trial",
+  student: "Student",
+  free_member: "Free Member",
+}
+
+export const STUDENT_TYPE_LABELS: Record<StudentType, string> = {
+  online: "Online Student",
+  in_person: "In-Person Student",
 }
 
 export const LEVEL_LABELS: Record<SkillLevel, string> = {
@@ -36,21 +43,34 @@ export const MEMBERSHIP_LABELS: Record<MembershipStatus, string> = {
   cancelled: "Cancelled",
 }
 
-const LEVEL_RANK: Record<SkillLevel, number> = { beginner: 1, intermediate: 2, advanced: 3 }
-
-type AccessInfo = { role: AppRole; level: SkillLevel | null; membershipStatus: MembershipStatus }
+export type AccessInfo = {
+  role: AppRole
+  studentType: StudentType | null
+  level: SkillLevel | null
+  membershipStatus: MembershipStatus
+}
 
 export const isStaff = (role: AppRole) => STAFF_ROLES.includes(role)
 
-// Staff open every level. Active members open their own level and every level below it.
-export function canAccessLevel(user: AccessInfo, required: SkillLevel) {
-  if (isStaff(user.role)) return true
-  return (
-    user.role === "member" &&
-    user.membershipStatus === "active" &&
-    user.level !== null &&
-    LEVEL_RANK[user.level] >= LEVEL_RANK[required]
-  )
+// What to call someone: "Online Student", "In-Person Student", "Free Member", "Admin"...
+export function accountLabel(user: Pick<AccessInfo, "role" | "studentType">) {
+  if (user.role === "student") return user.studentType ? STUDENT_TYPE_LABELS[user.studentType] : ROLE_LABELS.student
+  return ROLE_LABELS[user.role]
+}
+
+// Staff, and students with an active membership, open every lesson at every level.
+// The student's level is only a recommendation; it doesn't lock anything.
+export function hasFullAccess(user: Pick<AccessInfo, "role" | "membershipStatus">) {
+  return isStaff(user.role) || (user.role === "student" && user.membershipStatus === "active")
+}
+
+// Lesson 1 of each level is free for anyone signed in
+export const isFreeLesson = (lesson: { number: number; part: number }) => lesson.number === 1 && lesson.part === 0
+
+// Whether this person can open a lesson's content. The database enforces the same rule
+// (can_open_lesson in migration 0009); this decides what the pages show.
+export function canOpenLesson(user: Pick<AccessInfo, "role" | "membershipStatus">, lesson: { number: number; part: number }) {
+  return hasFullAccess(user) || isFreeLesson(lesson)
 }
 
 // Where each role's "home" is: the logo, the Home link, the role badge and /home all go here.
@@ -63,8 +83,8 @@ export function roleHomeHref(user: Pick<AccessInfo, "role">): string {
       return "/instructor"
     case "moderator":
       return "/moderator"
-    case "member":
-    case "trial":
+    case "student":
+    case "free_member":
       return "/account" // the student's personal dashboard
   }
 }

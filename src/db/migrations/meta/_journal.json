@@ -64,6 +64,20 @@
       "when": 1798415538718,
       "tag": "0008_staff_student_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798670541851,
+      "tag": "0009_roles_and_lesson_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798670585327,
+      "tag": "0010_student_type_and_lesson_rules",
+      "breakpoints": true
     }
   ]
 }

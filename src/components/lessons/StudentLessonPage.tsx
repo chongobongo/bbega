@@ -2,8 +2,8 @@
 // src\components\lessons\StudentLessonPage.tsx
 //
 // Used by /beginner/lessons/[lesson], /intermediate/lessons/[lesson] and /advanced/lessons/[lesson].
-// The level's layout has already checked the student can open this level, and the database
-// only returns published lessons they're allowed to see.
+// Anyone signed in can reach it. A locked lesson (for Free Members, all but Lesson 1) shows its
+// title, cover and the invitation to become a student; the database won't hand over its content.
 
 import Link from "next/link"
 import { Suspense } from "react"
@@ -13,8 +13,9 @@ import { withRls } from "@/db"
 import { getAuthState } from "@/lib/auth/dal"
 import { LEVEL_LABELS, type SkillLevel } from "@/lib/auth/roles"
 import { formatLessonNumber, lessonSlug, parseLessonSlug } from "@/lib/lessons/numbering"
-import { getPublishedLesson, listStudentLessons } from "@/lib/lessons/service"
-import { playableVideos } from "@/lib/lessons/media"
+import { getPublishedLesson, listStudentLessons, type StudentLessonRow } from "@/lib/lessons/service"
+import { playableVideos, withCovers } from "@/lib/lessons/media"
+import { BecomeStudent } from "./BecomeStudent"
 import { CompleteButton } from "./CompleteButton"
 import { LessonContent } from "./LessonContent"
 
@@ -39,11 +40,15 @@ async function LessonLoader({ level, params }: Props) {
   if (state.status !== "signed-in" || !parsed) return <Unavailable level={level} />
 
   const data = await withRls(state.claims, async (tx) => {
+    const list = await listStudentLessons(tx, state.user.id, level)
+    const entry = list.find((l) => l.number === parsed.number && l.part === parsed.part)
+    if (!entry) return null
+    if (!entry.canOpen) return { locked: entry, list }
     const lesson = await getPublishedLesson(tx, level, parsed.number, parsed.part)
-    const list = lesson ? await listStudentLessons(tx, state.user.id, level) : []
-    return lesson ? { ...lesson, list } : null
+    return lesson ? { ...lesson, list, locked: null } : null
   })
   if (!data) return <Unavailable level={level} />
+  if (data.locked) return <Locked level={level} lesson={data.locked} />
 
   const { lesson, version, videos, list } = data
   const index = list.findIndex((l) => l.id === lesson.id)
@@ -107,6 +112,40 @@ async function LessonLoader({ level, params }: Props) {
           }
         />
       </div>
+    </>
+  )
+}
+
+// A lesson this person can't open yet: what it is, and how to open it
+async function Locked({ level, lesson }: { level: SkillLevel; lesson: StudentLessonRow }) {
+  const [withCover] = await withCovers([lesson])
+  return (
+    <>
+      <Link href={`/${level}`} className="text-blue-700 underline hover:text-blue-800">
+        &larr; {LEVEL_LABELS[level]} Lessons
+      </Link>
+      <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:items-start">
+        <div>
+          <p className="text-lg font-semibold text-blue-700">
+            {LEVEL_LABELS[level]} · Lesson {formatLessonNumber(lesson.number, lesson.part)}
+          </p>
+          <h1 className="mt-1 font-secondary-display text-4xl sm:text-5xl">{lesson.title}</h1>
+          {lesson.description && <p className="mt-3 text-lg text-stone-700">{lesson.description}</p>}
+          <p className="mt-4 inline-block rounded-full bg-stone-100 px-3 py-1 text-sm font-semibold text-stone-700">
+            <span aria-hidden="true">🔒 </span>For students
+          </p>
+        </div>
+        <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-stone-900">
+          {withCover.coverUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- Mux serves a sized, private image
+            <img src={withCover.coverUrl} alt="" className="size-full object-cover opacity-60" />
+          )}
+          <span className="absolute inset-0 flex items-center justify-center text-5xl" aria-hidden="true">
+            🔒
+          </span>
+        </div>
+      </div>
+      <BecomeStudent className="mt-8" />
     </>
   )
 }

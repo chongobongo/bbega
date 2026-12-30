@@ -14,7 +14,7 @@ export default function SignUpPage() {
   return (
     <AuthShell
       title="Create an Account"
-      intro="New accounts start as a free trial. Take the free placement test in the tour to find your level."
+      intro="New accounts start as a free membership, with Lesson 1 of every level open. Take the free placement test in the tour to find your level."
       footer={
         <>
           Already have an account?{" "}

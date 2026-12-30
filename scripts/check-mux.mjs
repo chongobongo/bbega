@@ -77,6 +77,27 @@ if (ready) {
   }
 }
 
+// 2b. Can a new upload start? This asks Mux for an upload address exactly the way the Lesson Maker
+// does, then cancels it straight away, so nothing is uploaded or stored.
+try {
+  const upload = await mux.video.uploads.create({
+    cors_origin: "https://bbega.vercel.app",
+    timeout: 6 * 60 * 60,
+    new_asset_settings: {
+      playback_policies: ["signed"],
+      passthrough: "mux-check",
+      static_renditions: [{ resolution: "highest" }],
+    },
+  })
+  console.log(`Upload test: works ✓ (Mux gave an upload address)`)
+  await mux.video.uploads.cancel(upload.id).catch(() => {})
+} catch (error) {
+  const body = error?.error
+  const messages = body?.messages ?? body?.error?.messages
+  const said = Array.isArray(messages) ? messages.join(" ") : error?.message
+  console.log(`✗ Upload test: Mux answered ${error?.status ?? "with an error"}\n  ${said}`)
+}
+
 // 3. Every video the site's database says is ready: does each one play with these keys?
 // A video uploaded while the site used other Mux keys (another environment) shows ✗ here.
 if (process.env.DATABASE_URL) {

@@ -133,13 +133,19 @@ async function OverviewNumbers() {
         <div className={grid}>
           <StatCard label="All accounts" value={formatCount(members.total)} href="/admin/data/database/members" />
           <StatCard label="Active memberships" value={formatCount(members.activeMemberships)} href="/admin/data/database/members?membership=active" />
-          <StatCard label="Trial members" value={formatCount(members.byRole.trial)} href="/admin/data/database/members?role=trial" />
+          <StatCard label="Free Members" value={formatCount(members.byRole.free_member)} href="/admin/data/database/members?role=free_member" />
+          <StatCard
+            label="Students"
+            value={formatCount(members.byRole.student)}
+            hint={`${members.byStudentType.online} online · ${members.byStudentType.in_person} in-person`}
+            href="/admin/data/database/members?role=student"
+          />
           <StatCard label="New this week" value={members.newThisWeek} hint={`${members.newThisMonth} this month`} />
           <StatCard label="Signed in this week" value={members.signedInThisWeek} />
           <StatCard
             label="Inactive 30+ days"
             value={members.inactive30}
-            hint="Members and trial members to reach out to"
+            hint="Students and Free Members to reach out to"
             tone={members.inactive30 ? "warning" : "plain"}
           />
           <StatCard
@@ -151,11 +157,11 @@ async function OverviewNumbers() {
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <BreakdownList
-            title="By role"
+            title="By account type"
             rows={ROLES.map((role) => ({ label: ROLE_LABELS[role], value: members.byRole[role], href: `/admin/data/database/members?role=${role}` }))}
           />
           <BreakdownList
-            title="Students by level"
+            title="By recommended level"
             rows={[
               ...LEVELS.map((level) => ({ label: LEVEL_LABELS[level], value: members.byLevel[level], href: `/admin/data/database/members?level=${level}` })),
               { label: "No level yet", value: members.byLevel.none, href: "/admin/data/database/members?level=none" },
@@ -173,7 +179,7 @@ async function OverviewNumbers() {
               key={level.level}
               label={`Finished all ${LEVEL_LABELS[level.level]} lessons`}
               value={`${level.finishedLevel} of ${level.students}`}
-              hint={level.publishedLessons ? "Ready for the level exam" : "No published lessons yet"}
+              hint={level.publishedLessons ? "At their recommended level" : "No published lessons yet"}
             />
           ))}
         </div>
@@ -196,11 +202,11 @@ async function OverviewNumbers() {
 
       <Section title="Coming later">
         <ul className="list-disc space-y-1 pl-6 text-stone-700">
-          <li>Level-ups and exam bypasses, once level exams are built</li>
-          <li>Messages waiting for an instructor reply, and exams waiting to be graded</li>
+          <li>Quiz points, once quizzes are built</li>
+          <li>Messages waiting for an instructor reply</li>
           <li>Live streams this month and how many attended</li>
           <li>Views and watch time per lesson, and where students stop watching (Mux Data)</li>
-          <li>Trial members who became paying members over time</li>
+          <li>Free Members who became students over time</li>
         </ul>
       </Section>
     </>
