@@ -40,7 +40,7 @@ async function LessonLoader({ level, params }: Props) {
   if (state.status !== "signed-in" || !parsed) return <Unavailable level={level} />
 
   const data = await withRls(state.claims, async (tx) => {
-    const list = await listStudentLessons(tx, state.user.id, level)
+    const list = await listStudentLessons(tx, state.user, level)
     const entry = list.find((l) => l.number === parsed.number && l.part === parsed.part)
     if (!entry) return null
     if (!entry.canOpen) return { locked: entry, list }

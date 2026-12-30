@@ -88,9 +88,10 @@ export async function getOverview(tx: Transaction): Promise<Overview> {
         and coalesce(a.last_sign_in_at, p.created_at) < now() - interval '30 days') as inactive_30,
       count(*) filter (where a.email_confirmed_at is null) as unconfirmed
     from public.profiles p
-    left join public.admin_member_activity() a on a.id = p.id`)
+    left join public.admin_member_activity() a on a.id = p.id
+    where p.role <> 'developer'`)
   const roleRows = await tx.execute<{ role: AppRole; count: number }>(
-    sql`select role, count(*)::int as count from public.profiles group by 1`,
+    sql`select role, count(*)::int as count from public.profiles where role <> 'developer' group by 1`,
   )
   const typeRows = await tx.execute<{ type: StudentType; count: number }>(
     sql`select student_type as type, count(*)::int as count from public.profiles

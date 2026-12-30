@@ -5,6 +5,7 @@
 
 import { withRls } from "@/db"
 import { getAuthState } from "@/lib/auth/dal"
+import { hasRole } from "@/lib/auth/roles"
 import { formatValue } from "@/lib/data/format"
 import { exportRows, getTable, readQuery } from "@/lib/data/tables"
 
@@ -16,7 +17,7 @@ function csvCell(value: string) {
 
 export async function GET(request: Request, { params }: { params: Promise<{ table: string }> }) {
   const state = await getAuthState()
-  if (state.status !== "signed-in" || state.user.role !== "admin") {
+  if (state.status !== "signed-in" || !hasRole(state.user.role, ["admin"])) {
     return new Response("Only admins can download data.", { status: 403 })
   }
   const table = getTable((await params).table)

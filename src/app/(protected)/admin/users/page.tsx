@@ -8,7 +8,7 @@ import { Suspense } from "react"
 import { GateLoading } from "@/components/auth/AccessGate"
 import { UserAccessForm } from "@/components/auth/UserAccessForm"
 import { Container } from "@/components/layout/Container"
-import { desc } from "drizzle-orm"
+import { desc, ne } from "drizzle-orm"
 import { withRls } from "@/db"
 import { profiles } from "@/db/schema"
 import { getSessionClaims } from "@/lib/auth/dal"
@@ -34,6 +34,7 @@ export default function AdminPage() {
   )
 }
 
+// Developer accounts are hidden here; they're only changed in the database (migration 0011).
 async function UserList() {
   // The admin gate already checked the role; the query also runs as this admin,
   // so the database's own rules decide what comes back.
@@ -42,7 +43,7 @@ async function UserList() {
 
   let users
   try {
-    users = await withRls(claims, (tx) => tx.select().from(profiles).orderBy(desc(profiles.createdAt)))
+    users = await withRls(claims, (tx) => tx.select().from(profiles).where(ne(profiles.role, "developer")).orderBy(desc(profiles.createdAt)))
   } catch {
     return <p className="mt-8 text-red-700">Couldn&apos;t load users.</p>
   }

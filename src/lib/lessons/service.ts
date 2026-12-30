@@ -8,6 +8,8 @@
 import "server-only"
 import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm"
 import type { Transaction } from "@/db"
+import type { CurrentUser } from "@/lib/auth/dal"
+import { canOpenLesson } from "@/lib/auth/roles"
 import {
   lessonHistory,
   lessonProgress,
@@ -439,7 +441,14 @@ export type StudentLessonRow = {
 // Every published lesson, with whether this person can open it. Locked lessons are listed
 // too (title, description, cover), so Free Members can see what joining opens. Reads
 // public.lesson_catalog (migration 0009), which never returns notes, tab or playable links.
-export async function listStudentLessons(tx: Transaction, studentId: string, level?: SkillLevel): Promise<StudentLessonRow[]> {
+//
+// A developer previewing another account type gets the locks that account would see.
+export async function listStudentLessons(
+  tx: Transaction,
+  viewer: Pick<CurrentUser, "id" | "role" | "membershipStatus" | "preview">,
+  level?: SkillLevel,
+): Promise<StudentLessonRow[]> {
+  const studentId = viewer.id
   const rows = await tx.execute<{
     id: string
     level: SkillLevel
@@ -467,7 +476,7 @@ export async function listStudentLessons(tx: Transaction, studentId: string, lev
     title: r.title,
     description: r.description,
     completed: r.completed,
-    canOpen: r.can_open,
+    canOpen: viewer.preview ? canOpenLesson(viewer, { number: r.number, part: r.part ?? 0 }) : r.can_open,
     playbackId: r.playback_id,
     coverTimeSeconds: r.cover_time_seconds,
     durationSeconds: r.duration_seconds,

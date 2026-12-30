@@ -45,7 +45,7 @@ async function Dashboard() {
 
   const state = await getAuthState()
   const lessons =
-    state.status === "signed-in" ? await withCovers(await withRls(state.claims, (tx) => listStudentLessons(tx, user.id))) : []
+    state.status === "signed-in" ? await withCovers(await withRls(state.claims, (tx) => listStudentLessons(tx, user))) : []
 
   const fullAccess = hasFullAccess(user)
   const isStudent = user.role === "student"

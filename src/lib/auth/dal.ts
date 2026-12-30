@@ -12,12 +12,13 @@
 import "server-only"
 import { eq } from "drizzle-orm"
 import { io } from "next/cache"
+import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { cache } from "react"
 import { withRls, type SessionClaims } from "@/db"
 import { profiles } from "@/db/schema"
 import { createClient } from "@/lib/supabase/server"
-import type { AppRole, MembershipStatus, SkillLevel, StudentType } from "./roles"
+import { hasRole, isPreview, previewAccess, type AppRole, type MembershipStatus, type Preview, type SkillLevel, type StudentType } from "./roles"
 
 export type CurrentUser = {
   id: string
@@ -27,7 +28,13 @@ export type CurrentUser = {
   studentType: StudentType | null
   level: SkillLevel | null // the recommended level
   membershipStatus: MembershipStatus
+  // Developers only: isDeveloper stays true while previewing, and preview says as whom.
+  // While previewing, role, studentType and membershipStatus are the previewed account's.
+  isDeveloper: boolean
+  preview: Preview | null
 }
+
+export const PREVIEW_COOKIE = "bbega-preview"
 
 // The verified sign-in token, or null when signed out.
 // getClaims() checks the token's signature - never trust getSession() on the server.
@@ -72,19 +79,28 @@ export const getAuthState = cache(async (): Promise<AuthState> => {
     return { status: "no-profile", claims }
   }
 
-  return {
-    status: "signed-in",
-    claims,
-    user: {
-      id: profile.id,
-      email: profile.email,
-      displayName: profile.displayName,
-      role: profile.role,
-      studentType: profile.studentType,
-      level: profile.level,
-      membershipStatus: profile.membershipStatus,
-    },
+  const user: CurrentUser = {
+    id: profile.id,
+    email: profile.email,
+    displayName: profile.displayName,
+    role: profile.role,
+    studentType: profile.studentType,
+    level: profile.level,
+    membershipStatus: profile.membershipStatus,
+    isDeveloper: profile.role === "developer",
+    preview: null,
   }
+
+  // A developer previewing another account type sees the pages as that account would
+  if (user.isDeveloper) {
+    const preview = (await cookies()).get(PREVIEW_COOKIE)?.value
+    if (isPreview(preview)) {
+      Object.assign(user, previewAccess(preview), { preview })
+      if (user.role === "student" && !user.level) user.level = "beginner"
+    }
+  }
+
+  return { status: "signed-in", claims, user }
 })
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
@@ -104,7 +120,7 @@ export async function requireUser(returnTo: string): Promise<CurrentUser> {
 // Returns the user and their token, so the action can query the database as them.
 export async function requireRole(roles: AppRole[]): Promise<{ user: CurrentUser; claims: SessionClaims }> {
   const state = await getAuthState()
-  if (state.status !== "signed-in" || !roles.includes(state.user.role)) {
+  if (state.status !== "signed-in" || !hasRole(state.user.role, roles)) {
     throw new Error("You don't have permission to do that.")
   }
   return { user: state.user, claims: state.claims }

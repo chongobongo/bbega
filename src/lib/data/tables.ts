@@ -84,7 +84,8 @@ export const TABLES: TableDef[] = [
         (select count(*) from public.lesson_progress lp where lp.student_id = p.id)::int as lessons_completed,
         p.updated_at as updated
       from public.profiles p
-      left join public.admin_member_activity() a on a.id = p.id`,
+      left join public.admin_member_activity() a on a.id = p.id
+      where p.role <> 'developer'`,
     columns: [
       { key: "name", label: "Name" },
       { key: "email", label: "Email" },

@@ -13,7 +13,7 @@ import Link from "next/link"
 import type { ReactNode } from "react"
 import { Container } from "@/components/layout/Container"
 import { requireUser } from "@/lib/auth/dal"
-import type { AppRole } from "@/lib/auth/roles"
+import { hasRole, type AppRole } from "@/lib/auth/roles"
 
 type AccessGateProps = {
   returnTo: string
@@ -24,7 +24,7 @@ type AccessGateProps = {
 export async function AccessGate({ returnTo, roles, children }: AccessGateProps) {
   const user = await requireUser(returnTo)
 
-  if (roles && !roles.includes(user.role)) {
+  if (roles && !hasRole(user.role, roles)) {
     return <AccessDenied reason="This area is for staff only." />
   }
 

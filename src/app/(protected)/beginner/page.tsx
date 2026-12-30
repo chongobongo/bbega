@@ -34,6 +34,6 @@ export default function BeginnerPage() {
 async function Lessons() {
   const state = await getAuthState()
   if (state.status !== "signed-in") return null
-  const lessons = await withCovers(await withRls(state.claims, (tx) => listStudentLessons(tx, state.user.id, "beginner")))
+  const lessons = await withCovers(await withRls(state.claims, (tx) => listStudentLessons(tx, state.user, "beginner")))
   return <StudentLessonList lessons={lessons} />
 }

@@ -5,7 +5,9 @@ import { pgEnum } from "drizzle-orm/pg-core"
 
 // Accounts: staff (admin, instructor, moderator), paying students, and free members who
 // signed up but haven't joined yet. Renamed from "member" and "trial" in migration 0009.
-export const appRole = pgEnum("app_role", ["admin", "instructor", "moderator", "student", "free_member"])
+// "developer" (migration 0011) sees everything, can preview any account type, and is hidden from
+// the app's menus and lists. It can only be set in the database.
+export const appRole = pgEnum("app_role", ["admin", "instructor", "moderator", "student", "free_member", "developer"])
 // A student learns online (video lessons) or in person (lessons with Bill, filmed for them)
 export const studentType = pgEnum("student_type", ["online", "in_person"])
 export const skillLevel = pgEnum("skill_level", ["beginner", "intermediate", "advanced"])

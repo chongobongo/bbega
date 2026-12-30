@@ -18,6 +18,7 @@ const ROLE_COLOURS: Record<AppRole, string> = {
   moderator: "bg-amber-400 text-stone-900 hover:bg-amber-300",
   student: "bg-green-600 text-white hover:bg-green-700",
   free_member: "bg-stone-200 text-stone-800 hover:bg-stone-300",
+  developer: "bg-purple-700 text-white hover:bg-purple-800",
 }
 
 const DESTINATION_NAMES: Record<AppRole, string> = {
@@ -26,6 +27,7 @@ const DESTINATION_NAMES: Record<AppRole, string> = {
   moderator: "the moderator dashboard",
   student: "your dashboard",
   free_member: "your dashboard",
+  developer: "the admin dashboard",
 }
 
 export async function RoleBadge() {
