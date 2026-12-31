@@ -49,3 +49,12 @@ export async function withRls<T>(claims: SessionClaims, run: (tx: Transaction) =
     return run(tx)
   })
 }
+
+// Runs queries as a signed-out visitor (Supabase's "anon" role), so only what the
+// database's rules show the public comes back. For public pages such as the tour.
+export async function withAnon<T>(run: (tx: Transaction) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`set local role anon`)
+    return run(tx)
+  })
+}

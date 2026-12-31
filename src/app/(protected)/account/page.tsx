@@ -11,6 +11,7 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { Suspense } from "react"
 import { GateLoading } from "@/components/auth/AccessGate"
+import { AgendaList } from "@/components/calendar/CalendarViews"
 import { Container } from "@/components/layout/Container"
 import { RequestStatus } from "@/components/join/RequestStatus"
 import { BecomeStudent } from "@/components/lessons/BecomeStudent"
@@ -19,6 +20,9 @@ import { withRls } from "@/db"
 import { getMyLatestRequest } from "@/lib/applications"
 import { getAuthState, requireUser } from "@/lib/auth/dal"
 import { accountLabel, hasFullAccess, isStaff, LEVEL_LABELS, LEVELS, MEMBERSHIP_LABELS, roleHomeHref, type SkillLevel } from "@/lib/auth/roles"
+import { isLesson } from "@/lib/calendar/kinds"
+import { listUpcomingFor } from "@/lib/calendar/service"
+import { dateKey, formatDayLong, formatTimeRange, STUDIO_TZ_LABEL } from "@/lib/calendar/time"
 import { withCovers } from "@/lib/lessons/media"
 import { formatLessonNumber, lessonSlug } from "@/lib/lessons/numbering"
 import { listStudentLessons } from "@/lib/lessons/service"
@@ -56,6 +60,9 @@ async function Dashboard() {
       ? await withRls(state.claims, (tx) => getMyLatestRequest(tx, user.id))
       : null
   const showRequest = request && (request.status === "pending" || request.status === "declined")
+  // Their lessons, and the events, live streams and closures meant for them, in the next 60 days
+  const upcoming = state.status === "signed-in" ? await withRls(state.claims, (tx) => listUpcomingFor(tx, user.id, 5, 60)) : []
+  const nextLesson = upcoming.find((e) => isLesson(e.kind) && e.status === "scheduled") ?? null
   const isStudent = user.role === "student"
   const recommended = user.level
   const inLevel = (level: SkillLevel) => lessons.filter((l) => l.level === level)
@@ -207,7 +214,20 @@ async function Dashboard() {
                   <h2 id="schedule" className="text-xl font-semibold">
                     My lessons with Bill
                   </h2>
-                  <p className="mt-3 text-stone-700">Your weekly lesson time and lessons left will show here once scheduling is ready.</p>
+                  {nextLesson ? (
+                    <p className="mt-3 text-stone-700">
+                      Next lesson:{" "}
+                      <span className="font-medium text-stone-900">
+                        {formatDayLong(dateKey(nextLesson.startsAt))}, {formatTimeRange(nextLesson)}
+                      </span>{" "}
+                      ({STUDIO_TZ_LABEL}){nextLesson.locationName ? ` at ${nextLesson.locationName}` : ""}.
+                    </p>
+                  ) : (
+                    <p className="mt-3 text-stone-700">Bill will set your lesson time. It will show here and on your schedule.</p>
+                  )}
+                  <Link href="/account/schedule" className="mt-3 inline-block text-blue-700 underline hover:text-blue-800">
+                    My Schedule
+                  </Link>
                 </section>
               </div>
             )}
@@ -234,13 +254,28 @@ async function Dashboard() {
                 Coming soon to your dashboard
               </h2>
               <ul className="mt-3 list-disc space-y-1 pl-6 text-stone-700">
-                <li>Upcoming live streams</li>
+                <li>Watching live streams here</li>
                 <li>Messages with Bill</li>
                 <li>Quiz points and prizes</li>
               </ul>
             </section>
           </>
         )}
+
+        <section aria-labelledby="coming-up" className="mt-10">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="coming-up" className="font-secondary-display text-3xl sm:text-4xl">
+              Coming up
+            </h2>
+            <Link href="/account/schedule" className="text-blue-700 underline hover:text-blue-800">
+              My Schedule
+            </Link>
+          </div>
+          <p className="mt-1 text-sm text-stone-600">Times are {STUDIO_TZ_LABEL}.</p>
+          <div className="mt-4">
+            <AgendaList entries={upcoming} forStaff={false} empty="Nothing on your calendar in the next 60 days." />
+          </div>
+        </section>
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Link href="/account/settings" className={secondaryButton}>

@@ -53,3 +53,20 @@ export const inPersonPlan = pgEnum("in_person_plan", ["single", "pack_4", "pack_
 export type ApplicationStatus = (typeof applicationStatus.enumValues)[number]
 export type OnlinePlan = (typeof onlinePlan.enumValues)[number]
 export type InPersonPlan = (typeof inPersonPlan.enumValues)[number]
+
+// Calendar
+//   in_person   - a one-on-one lesson at one of Bill's locations
+//   online      - a one-on-one video-call lesson
+//   event       - a recital, workshop or jam night
+//   live_stream - a group lesson streamed online
+//   closure     - days the studio is closed (all day)
+export const calendarKind = pgEnum("calendar_kind", ["in_person", "online", "event", "live_stream", "closure"])
+// Who sees an item: only the student it's for (lessons), anyone (shown on the tour too),
+// anyone signed in, or students with an active membership
+export const calendarAudience = pgEnum("calendar_audience", ["private", "public", "members", "students"])
+// What happened: still to come, attended, cancelled, or a no-show
+export const calendarStatus = pgEnum("calendar_status", ["scheduled", "attended", "cancelled", "no_show"])
+
+export type CalendarKind = (typeof calendarKind.enumValues)[number]
+export type CalendarAudience = (typeof calendarAudience.enumValues)[number]
+export type CalendarStatus = (typeof calendarStatus.enumValues)[number]

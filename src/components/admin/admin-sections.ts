@@ -45,8 +45,8 @@ export const adminSections: AdminSection[] = [
   {
     href: "/admin/calendar",
     label: "Calendar",
-    description: "Live streams, events and one-on-one bookings in one calendar.",
-    ready: false,
+    description: "Lessons, events, live streams and closures in one calendar, with attendance.",
+    ready: true,
   },
   {
     href: "/admin/financials",
