@@ -19,6 +19,12 @@ export const adminSections: AdminSection[] = [
     ready: true,
   },
   {
+    href: "/admin/students",
+    label: "Students",
+    description: "Every in-person and online student: their profile, lessons and schedule. Book and edit here.",
+    ready: true,
+  },
+  {
     href: "/admin/users",
     label: "Users",
     description: "Set each person's account type, recommended level and membership.",

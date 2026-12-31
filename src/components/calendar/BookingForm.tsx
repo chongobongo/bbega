@@ -19,7 +19,19 @@ export const area = "min-h-24 w-full rounded-lg border border-stone-300 bg-white
 const label = "flex flex-col gap-1"
 const hint = "text-sm text-stone-600"
 
-export function BookingForm({ date, kind: initialKind, people, places }: { date: string; kind: CalendarKind; people: Person[]; places: Place[] }) {
+export function BookingForm({
+  date,
+  kind: initialKind,
+  studentId,
+  people,
+  places,
+}: {
+  date: string
+  kind: CalendarKind
+  studentId?: string
+  people: Person[]
+  places: Place[]
+}) {
   const [state, action, pending] = useActionState(addBooking, undefined)
   const [kind, setKind] = useState<CalendarKind>(initialKind)
   const [repeat, setRepeat] = useState<"once" | "weekly" | "weeks">(initialKind === "in_person" || initialKind === "online" ? "weekly" : "once")
@@ -94,7 +106,7 @@ export function BookingForm({ date, kind: initialKind, people, places }: { date:
           {lesson ? (
             <label className={`${label} sm:col-span-2`}>
               <span className="font-medium">Student</span>
-              <select name="studentId" required defaultValue="" className={field}>
+              <select name="studentId" required defaultValue={studentId ?? ""} className={field}>
                 <option value="" disabled>
                   Pick a student
                 </option>

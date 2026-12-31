@@ -464,3 +464,18 @@ export async function listPublicEvents(tx: Transaction, limit = 20): Promise<Cal
     seriesEndedAt: null,
   }))
 }
+
+// One student's lessons for Bill: what's coming up (oldest first) and the past (newest first)
+export async function listLessonsForStudent(tx: Transaction, studentId: string) {
+  const [upcoming, past] = await Promise.all([
+    entryQuery(tx)
+      .where(and(eq(calendarItems.studentId, studentId), sql`${calendarItems.endsAt} > now()`))
+      .orderBy(asc(calendarItems.startsAt))
+      .limit(40),
+    entryQuery(tx)
+      .where(and(eq(calendarItems.studentId, studentId), sql`${calendarItems.endsAt} <= now()`))
+      .orderBy(sql`${calendarItems.startsAt} desc`)
+      .limit(40),
+  ])
+  return { upcoming: upcoming.map(toEntry), past: past.map(toEntry) }
+}

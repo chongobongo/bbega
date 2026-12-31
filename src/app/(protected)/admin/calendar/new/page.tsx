@@ -1,7 +1,7 @@
 // Admin - Calendar: add a lesson, event, live stream or closure
 // src\app\(protected)\admin\calendar\new\page.tsx
 //
-// ?date=YYYY-MM-DD fills in the date; ?kind= picks what's being added.
+// ?date=YYYY-MM-DD fills in the date; ?kind= picks what's being added; ?student= picks the student.
 
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -64,6 +64,8 @@ async function Form({
       ? (params.kind as CalendarKind)
       : "in_person";
 
+  const studentId = typeof params.student === "string" && /^[0-9a-f-]{36}$/.test(params.student) ? params.student : undefined
+
   const claims = await getSessionClaims();
   if (!claims) return null;
   const [people, places] = await withRls(
@@ -76,6 +78,7 @@ async function Form({
     <BookingForm
       date={date}
       kind={kind}
+      studentId={studentId}
       people={people.map((p) => ({
         id: p.id,
         label: `${p.name || p.email}${p.name ? ` (${p.email})` : ""} · ${p.role === "student" && p.studentType ? STUDENT_TYPE_LABELS[p.studentType] : "Free Member"}`,

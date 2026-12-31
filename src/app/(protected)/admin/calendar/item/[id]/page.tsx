@@ -112,7 +112,13 @@ async function Item({
           <>
             <dt className="font-medium text-stone-700">Student</dt>
             <dd>
-              {e.studentName || e.studentEmail}
+              {e.studentId ? (
+                <Link href={`/admin/students/${e.studentId}`} className="text-blue-700 underline hover:text-blue-800">
+                  {e.studentName || e.studentEmail}
+                </Link>
+              ) : (
+                e.studentName || e.studentEmail
+              )}
               {e.studentName && <span className="text-stone-600"> · {e.studentEmail}</span>}
             </dd>
           </>
