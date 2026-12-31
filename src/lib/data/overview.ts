@@ -172,9 +172,10 @@ export async function getOverview(tx: Transaction): Promise<Overview> {
 // The few numbers on the admin dashboard's front page
 export async function getGlance(tx: Transaction) {
   const [row] = await tx.execute<Record<string, unknown>>(sql`
-    select (select count(*) from public.profiles) as members,
+    select (select count(*) from public.profiles where role <> 'developer') as members,
+      (select count(*) from public.student_applications where status = 'pending') as requests,
       (select count(*) from public.lessons where status = 'published') as published,
       (select count(distinct provider_asset_id) from public.lesson_videos where status = 'ready') as videos,
       (select count(*) from public.lesson_progress where completed_at >= now() - interval '7 days') as completed_week`)
-  return { members: n(row.members), published: n(row.published), videos: n(row.videos), completedWeek: n(row.completed_week) }
+  return { members: n(row.members), requests: n(row.requests), published: n(row.published), videos: n(row.videos), completedWeek: n(row.completed_week) }
 }

@@ -13,9 +13,15 @@ export type AdminSection = {
 
 export const adminSections: AdminSection[] = [
   {
+    href: "/admin/requests",
+    label: "Requests",
+    description: "Online and In-Person student forms waiting for you to approve.",
+    ready: true,
+  },
+  {
     href: "/admin/users",
     label: "Users",
-    description: "Set each person's role, lesson level and membership.",
+    description: "Set each person's account type, recommended level and membership.",
     ready: true,
   },
   {

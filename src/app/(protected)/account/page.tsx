@@ -12,9 +12,11 @@ import { redirect } from "next/navigation"
 import { Suspense } from "react"
 import { GateLoading } from "@/components/auth/AccessGate"
 import { Container } from "@/components/layout/Container"
+import { RequestStatus } from "@/components/join/RequestStatus"
 import { BecomeStudent } from "@/components/lessons/BecomeStudent"
 import { StudentLessonList } from "@/components/lessons/StudentLessonList"
 import { withRls } from "@/db"
+import { getMyLatestRequest } from "@/lib/applications"
 import { getAuthState, requireUser } from "@/lib/auth/dal"
 import { accountLabel, hasFullAccess, isStaff, LEVEL_LABELS, LEVELS, MEMBERSHIP_LABELS, roleHomeHref, type SkillLevel } from "@/lib/auth/roles"
 import { withCovers } from "@/lib/lessons/media"
@@ -48,6 +50,12 @@ async function Dashboard() {
     state.status === "signed-in" ? await withCovers(await withRls(state.claims, (tx) => listStudentLessons(tx, user))) : []
 
   const fullAccess = hasFullAccess(user)
+  // A student form waiting for Bill (or just declined) shows in place of the invitation
+  const request =
+    !fullAccess && state.status === "signed-in" && !user.preview
+      ? await withRls(state.claims, (tx) => getMyLatestRequest(tx, user.id))
+      : null
+  const showRequest = request && (request.status === "pending" || request.status === "declined")
   const isStudent = user.role === "student"
   const recommended = user.level
   const inLevel = (level: SkillLevel) => lessons.filter((l) => l.level === level)
@@ -73,13 +81,19 @@ async function Dashboard() {
 
         {!fullAccess && (
           <>
-            {isStudent && (
+            {isStudent && !showRequest && (
               <p role="status" className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-950">
-                Your membership is {MEMBERSHIP_LABELS[user.membershipStatus].toLowerCase()}, so only the free lessons are open.
-                Contact Bill to renew.
+                Your membership is {MEMBERSHIP_LABELS[user.membershipStatus].toLowerCase()}, so only the free lessons are open.{" "}
+                <Link href="/account/join" className="font-medium underline">
+                  Renew with a student form
+                </Link>
               </p>
             )}
-            {!isStudent && <BecomeStudent className="mt-8" />}
+            {showRequest ? (
+              <RequestStatus request={request} email={user.email} className="mt-8" />
+            ) : (
+              !isStudent && <BecomeStudent className="mt-8" />
+            )}
             <section aria-labelledby="free-lessons" className="mt-10">
               <h2 id="free-lessons" className="font-secondary-display text-3xl sm:text-4xl">
                 Your free lessons

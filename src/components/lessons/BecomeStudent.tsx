@@ -1,8 +1,7 @@
 // Become a Student - the invitation Free Members see where a lesson is locked
 // src\components\lessons\BecomeStudent.tsx
 //
-// One place to change when the Online and In-Person student forms are built (step 3): the
-// buttons will go to those forms. Until then they point to the tour and ask people to contact Bill.
+// Its buttons go to /account/join, where they pick the Online or In-Person student form.
 
 import Link from "next/link"
 
@@ -13,8 +12,8 @@ export function BecomeStudent({ compact = false, className = "" }: BecomeStudent
     return (
       <p className={`rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-blue-950 ${className}`}>
         <strong>Lesson 1 of each level is free.</strong> Become a student to open every lesson.{" "}
-        <Link href="/tour" className="font-medium text-blue-800 underline hover:text-blue-900">
-          See how it works
+        <Link href="/account/join" className="font-medium text-blue-800 underline hover:text-blue-900">
+          Become a student
         </Link>
       </p>
     )
@@ -28,11 +27,16 @@ export function BecomeStudent({ compact = false, className = "" }: BecomeStudent
         Students open all 300 lessons across every level, join live streams and message Bill. Learn online, or in person
         with Bill in Santa Cruz, with every lesson filmed for you.
       </p>
-      <p className="mt-2 text-sm text-blue-900">Sign-up forms are on their way. For now, contact Bill and he&apos;ll set you up.</p>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <Link
-          href="/tour"
+          href="/account/join"
           className="flex h-12 items-center justify-center rounded-lg bg-blue-600 px-6 text-lg text-white hover:bg-blue-700"
+        >
+          Become a Student
+        </Link>
+        <Link
+          href="/tour"
+          className="flex h-12 items-center justify-center rounded-lg border border-blue-300 bg-white px-6 text-lg text-blue-900 hover:bg-blue-100"
         >
           Take the Tour
         </Link>

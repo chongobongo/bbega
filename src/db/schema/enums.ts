@@ -41,3 +41,15 @@ export type LessonStatus = (typeof lessonStatus.enumValues)[number]
 export type LessonVideoKind = (typeof lessonVideoKind.enumValues)[number]
 export type LessonVideoStatus = (typeof lessonVideoStatus.enumValues)[number]
 export type LessonAction = (typeof lessonAction.enumValues)[number]
+
+// Student requests (the Online and In-Person student forms)
+//   pending  - waiting for Bill
+//   approved - Bill made them a student
+//   declined - Bill said no, with a note
+export const applicationStatus = pgEnum("application_status", ["pending", "approved", "declined"])
+export const onlinePlan = pgEnum("online_plan", ["monthly", "yearly"])
+export const inPersonPlan = pgEnum("in_person_plan", ["single", "pack_4", "pack_10", "weekly"])
+
+export type ApplicationStatus = (typeof applicationStatus.enumValues)[number]
+export type OnlinePlan = (typeof onlinePlan.enumValues)[number]
+export type InPersonPlan = (typeof inPersonPlan.enumValues)[number]

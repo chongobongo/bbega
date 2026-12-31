@@ -6,3 +6,4 @@
 export * from "./enums"
 export * from "./profiles"
 export * from "./lessons"
+export * from "./applications"

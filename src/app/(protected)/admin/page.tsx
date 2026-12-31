@@ -81,7 +81,13 @@ async function AtAGlance() {
           All the numbers in Data
         </Link>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <StatCard
+          label="Requests waiting"
+          value={formatCount(glance.requests)}
+          href="/admin/requests"
+          tone={glance.requests ? "warning" : "plain"}
+        />
         <StatCard label="Members" value={formatCount(glance.members)} href="/admin/data/database/members" />
         <StatCard label="Published lessons" value={formatCount(glance.published)} href="/admin/data/database/lessons?status=published" />
         <StatCard label="Lesson videos" value={formatCount(glance.videos)} href="/admin/data/media" />
